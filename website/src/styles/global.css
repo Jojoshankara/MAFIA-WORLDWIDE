@@ -3567,14 +3567,20 @@ button.colour-dot.active {
 .pdp-reel {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 4px;
+  /* No gap, no padding, no per-frame background: the column is a single
+     continuous surface so shots flow into one another while scrolling
+     instead of reading as separate tiles. */
+  gap: 0;
+  padding: 0;
+  background: transparent;
 }
 
 .pdp-frame {
   margin: 0;
-  aspect-ratio: 4 / 5;
-  background: var(--bg-color);
+  /* Each shot occupies close to a viewport so one garment is in view at a
+     time, and the next arrives as you keep scrolling. */
+  min-height: min(86vh, 880px);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3583,8 +3589,8 @@ button.colour-dot.active {
 
 .pdp-frame img {
   width: 100%;
-  height: 100%;
-  padding: 7%;
+  height: min(86vh, 880px);
+  padding: 5% 8%;
   object-fit: contain;
   object-position: center;
 }
