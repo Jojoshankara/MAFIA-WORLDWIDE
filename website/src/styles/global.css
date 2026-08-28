@@ -3448,10 +3448,14 @@ button.colour-dot.active {
   gap: 0;
   background: var(--fill-color);
   border-bottom: 1px solid var(--hairline);
-  /* Columns must stretch to the full row height, otherwise each sidebar is
-     only as tall as its own content and position:sticky has no room to
-     travel — it would scroll away with the page. */
   align-items: stretch;
+  /* The stage is locked to the viewport. Because it no longer grows with the
+     number of shots, the reel inside it scrolls on its own — and the page
+     scrolls only when the pointer is outside it. --pdp-top is the sticky
+     header's height. */
+  --pdp-top: 96px;
+  height: calc(100vh - var(--pdp-top));
+  overflow: hidden;
 }
 
 .pdp-col {
@@ -3462,11 +3466,13 @@ button.colour-dot.active {
    the sidebars pin, then release naturally once the stage ends. No scroll
    listener needed, so it never fights the browser's own momentum. */
 .pdp-sticky {
-  position: sticky;
-  top: 84px;
-  padding: 40px 28px 48px;
-  max-height: calc(100vh - 96px);
+  /* Sticky is unnecessary now the stage is fixed to the viewport: each panel
+     simply fills its column, and scrolls internally if its own content is
+     taller than the stage. */
+  height: 100%;
+  padding: 36px 28px 40px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 
@@ -3567,19 +3573,31 @@ button.colour-dot.active {
 .pdp-reel {
   display: flex;
   flex-direction: column;
-  /* No gap, no padding, no per-frame background: the column is a single
-     continuous surface so shots flow into one another while scrolling
-     instead of reading as separate tiles. */
+  /* One continuous surface — no gap, padding or per-frame background — and
+     its own scroller, so a gesture over the images moves the images while a
+     gesture anywhere else moves the page. */
   gap: 0;
   padding: 0;
   background: transparent;
+  height: 100%;
+  overflow-y: auto;
+  /* Chaining left on deliberately: reaching the last shot hands the scroll
+     back to the page, so the pointer never gets trapped over the images. */
+  overscroll-behavior-y: auto;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+}
+
+.pdp-reel::-webkit-scrollbar {
+  display: none;
 }
 
 .pdp-frame {
   margin: 0;
-  /* Each shot occupies close to a viewport so one garment is in view at a
-     time, and the next arrives as you keep scrolling. */
-  min-height: min(86vh, 880px);
+  /* One shot fills the reel, so the next arrives as you keep scrolling. */
+  min-height: 100%;
+  flex: 0 0 100%;
+  scroll-snap-align: center;
   background: transparent;
   display: flex;
   align-items: center;
@@ -3589,8 +3607,8 @@ button.colour-dot.active {
 
 .pdp-frame img {
   width: 100%;
-  height: min(86vh, 880px);
-  padding: 5% 8%;
+  height: 100%;
+  padding: 4% 8%;
   object-fit: contain;
   object-position: center;
 }
@@ -3754,10 +3772,21 @@ button.colour-dot.active {
 @media (max-width: 900px) {
   .pdp-stage {
     grid-template-columns: 1fr;
+    /* Locking a column to the viewport on a phone would leave almost no
+       room to read; let the whole stage flow with the page instead. */
+    height: auto;
+    overflow: visible;
   }
-  /* Pinning makes no sense in one column — let everything flow. */
+  .pdp-reel {
+    height: auto;
+    overflow: visible;
+  }
+  .pdp-frame {
+    min-height: 70vh;
+    flex: none;
+  }
   .pdp-sticky {
-    position: static;
+    height: auto;
     max-height: none;
     overflow: visible;
     padding: 28px 20px;

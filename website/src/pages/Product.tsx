@@ -61,13 +61,28 @@ export default function Product() {
     )
       return;
 
-    const page = window.innerHeight * PAGE_STEP;
+    const reel = reelRef.current;
+    const page = (reel?.clientHeight ?? window.innerHeight) * PAGE_STEP;
     let delta = 0;
     if (e.key === "PageDown") delta = page;
     else if (e.key === "PageUp") delta = -page;
     else if (e.key === "ArrowDown") delta = ARROW_STEP;
     else if (e.key === "ArrowUp") delta = -ARROW_STEP;
     else return;
+
+    /* Pan the reel while it still has travel in that direction; once it is
+       at either end, hand the keys back to the page so the reader can carry
+       on to the sections below instead of getting stuck. */
+    if (reel) {
+      const max = reel.scrollHeight - reel.clientHeight;
+      const room =
+        delta > 0 ? max - reel.scrollTop > 2 : reel.scrollTop > 2;
+      if (room) {
+        e.preventDefault();
+        reel.scrollBy({ top: delta, behavior: "smooth" });
+        return;
+      }
+    }
 
     e.preventDefault();
     window.scrollBy({ top: delta, behavior: "smooth" });
