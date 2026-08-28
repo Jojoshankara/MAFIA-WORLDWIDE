@@ -31,8 +31,11 @@ export default function GarmentSwatch({
 }) {
   const way = colour ?? product.colours[0];
 
-  if (product.img) {
-    return <img src={product.img} alt={product.name} />;
+  // Prefer a photo of this specific colourway, then any product photo,
+  // and only fall back to the drawn silhouette when neither exists.
+  const photo = way?.img ?? product.img;
+  if (photo) {
+    return <img src={photo} alt={`${product.name} in ${way.name}`} />;
   }
 
   const label = product.graphicText ?? product.name;

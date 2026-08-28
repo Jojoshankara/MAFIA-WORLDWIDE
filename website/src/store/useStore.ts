@@ -368,7 +368,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 4,
+      version: 5,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -385,6 +385,21 @@ export const useStore = create<StoreState>()(
       }),
       migrate: (persisted, version) => {
         const old = (persisted ?? {}) as Partial<PersistedSlice>;
+
+        // v4 -> v5: colourways gained per-colour product photos, so the stored
+        // catalog is stale. Reseed ONLY the catalog and keep everything the
+        // owner has built — slides (with their uploaded media), branding,
+        // orders and accounts all survive.
+        if (version === 4) {
+          return {
+            ...old,
+            catalog: SEED_PRODUCTS,
+            cart: [],
+            wishlist: [],
+            recentlyViewed: [],
+          } as PersistedSlice;
+        }
+
         // v1 predates the catalog, accounts and order history. v2 predates
         // colourways, so its cart lines and catalog are both stale — reseed the
         // catalog and drop the cart rather than half-restoring.
