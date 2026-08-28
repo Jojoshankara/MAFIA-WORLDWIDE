@@ -11,10 +11,10 @@ export function seedSlides(): Slide[] {
     productId: p.id,
     media: null,
     mediaType: "image" as const,
-    headline: p.name,
-    description: p.desc,
+    headline: null,
+    description: null,
     ctaLabel: "Preorder",
-    ctaHref: `/product/${p.slug}`,
+    ctaHref: null,
     visible: true,
   }));
 }

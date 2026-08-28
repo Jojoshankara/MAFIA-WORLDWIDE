@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatPrice, useStore } from "../store/useStore";
 import GarmentSwatch from "./GarmentSwatch";
+import { resolveSlide } from "../lib/slides";
 import "./Carousel.css";
 
 interface CarouselProps {
@@ -99,9 +100,8 @@ export default function Carousel({
           style={{ transform: `translate3d(-${index * 100}%, 0, 0)` }}
         >
           {visible.map((slide, i) => {
-            const product = slide.productId
-              ? catalog.find((p) => p.id === slide.productId) ?? null
-              : null;
+            const r = resolveSlide(slide, catalog);
+            const product = r.product;
             const current = i === index;
 
             return (
@@ -110,14 +110,14 @@ export default function Carousel({
                 key={slide.id}
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${i + 1} of ${count}: ${slide.headline}`}
+                aria-label={`${i + 1} of ${count}: ${r.headline}`}
                 aria-hidden={!current}
               >
                 <button
                   className="carousel-media"
-                  onClick={() => slide.ctaHref && navigate(slide.ctaHref)}
+                  onClick={() => navigate(r.ctaHref)}
                   tabIndex={current ? 0 : -1}
-                  aria-label={`Open ${slide.headline}`}
+                  aria-label={`Open ${r.headline}`}
                 >
                   {slide.media ? (
                     slide.mediaType === "video" ? (
@@ -128,13 +128,13 @@ export default function Carousel({
                   ) : product ? (
                     <GarmentSwatch product={product} size="hero" />
                   ) : (
-                    <span className="carousel-fallback">{slide.headline}</span>
+                    <span className="carousel-fallback">{r.headline}</span>
                   )}
                 </button>
 
                 <div className="carousel-copy">
-                  <h2 className="carousel-headline">{slide.headline}</h2>
-                  <p className="carousel-desc">{slide.description}</p>
+                  <h2 className="carousel-headline">{r.headline}</h2>
+                  <p className="carousel-desc">{r.description}</p>
                   {product && (
                     <p className="carousel-price">
                       {formatPrice(product.price)}
@@ -142,10 +142,10 @@ export default function Carousel({
                   )}
                   <button
                     className="carousel-cta"
-                    onClick={() => slide.ctaHref && navigate(slide.ctaHref)}
+                    onClick={() => navigate(r.ctaHref)}
                     tabIndex={current ? 0 : -1}
                   >
-                    {slide.ctaLabel || "Shop now"}
+                    {r.ctaLabel}
                   </button>
                 </div>
               </article>
@@ -181,7 +181,7 @@ export default function Carousel({
               role="tab"
               className={`carousel-dot${i === index ? " active" : ""}`}
               aria-selected={i === index}
-              aria-label={`Go to ${slide.headline}`}
+              aria-label={`Go to ${resolveSlide(slide, catalog).headline}`}
               onClick={() => goTo(i)}
             />
           ))}

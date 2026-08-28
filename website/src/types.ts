@@ -110,11 +110,13 @@ export interface Slide {
   /** Custom media as a data URL. Overrides the product swatch when set. */
   media: string | null;
   mediaType: "image" | "video";
-  headline: string;
-  description: string;
+  /** null = follow the linked product's name. */
+  headline: string | null;
+  /** null = follow the linked product's description. */
+  description: string | null;
+  /** null = follow the linked product's page. */
+  ctaHref: string | null;
   ctaLabel: string;
-  /** Internal route or absolute URL. */
-  ctaHref: string;
   visible: boolean;
 }
 

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useStore } from "../../store/useStore";
 import { useToast } from "../Toast";
 import type { Slide } from "../../types";
+import { resolveSlide } from "../../lib/slides";
 
 /** Data-URL media is held in localStorage, so keep uploads modest. */
 const MAX_IMAGE_BYTES = 1_200_000;
@@ -16,6 +17,7 @@ export default function CarouselManager() {
   const removeSlide = useStore((s) => s.removeSlide);
   const moveSlide = useStore((s) => s.moveSlide);
   const resetSlides = useStore((s) => s.resetSlides);
+  const syncSlides = useStore((s) => s.syncSlidesWithCatalog);
   const toast = useToast();
 
   const [editing, setEditing] = useState<string | null>(null);
@@ -24,6 +26,8 @@ export default function CarouselManager() {
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const visibleCount = slides.filter((s) => s.visible).length;
+  const linkedIds = new Set(slides.map((s) => s.productId).filter(Boolean));
+  const unlisted = catalog.filter((p) => !linkedIds.has(p.id)).length;
 
   const pickMedia = (id: string, file: File | undefined) => {
     if (!file) return;
@@ -75,6 +79,19 @@ export default function CarouselManager() {
           + Add slide
         </button>
         <button
+          className={`chip${unlisted ? " active" : ""}`}
+          onClick={() => {
+            const added = syncSlides();
+            toast(
+              added
+                ? `${added} product${added === 1 ? "" : "s"} added to the carousel`
+                : "Every product is already in the carousel"
+            );
+          }}
+        >
+          {unlisted ? `Add ${unlisted} missing` : "In sync with inventory"}
+        </button>
+        <button
           className="chip"
           onClick={() => {
             resetSlides();
@@ -102,10 +119,11 @@ export default function CarouselManager() {
       ) : (
         <ol className="slide-list">
           {slides.map((slide, i) => {
-            const product = slide.productId
-              ? catalog.find((p) => p.id === slide.productId)
-              : null;
+            const r = resolveSlide(slide, catalog);
+            const product = r.product;
             const open = editing === slide.id;
+            const inherits =
+              slide.headline === null && slide.description === null;
 
             return (
               <li
@@ -120,7 +138,7 @@ export default function CarouselManager() {
                       className="cart-qty-btn"
                       onClick={() => moveSlide(slide.id, -1)}
                       disabled={i === 0}
-                      aria-label={`Move ${slide.headline} up`}
+                      aria-label={`Move ${r.headline} up`}
                     >
                       ↑
                     </button>
@@ -129,7 +147,7 @@ export default function CarouselManager() {
                       className="cart-qty-btn"
                       onClick={() => moveSlide(slide.id, 1)}
                       disabled={i === slides.length - 1}
-                      aria-label={`Move ${slide.headline} down`}
+                      aria-label={`Move ${r.headline} down`}
                     >
                       ↓
                     </button>
@@ -143,16 +161,16 @@ export default function CarouselManager() {
                         <img src={slide.media} alt="" />
                       )
                     ) : (
-                      <span>{slide.headline.charAt(0)}</span>
+                      <span>{r.headline.charAt(0)}</span>
                     )}
                   </div>
 
                   <div className="slide-summary">
-                    <div className="admin-piece-name">{slide.headline}</div>
+                    <div className="admin-piece-name">{r.headline}</div>
                     <div className="admin-piece-meta">
                       {product ? product.name : "No product linked"} ·{" "}
-                      {slide.media ? slide.mediaType : "swatch"} ·{" "}
-                      {slide.ctaLabel}
+                      {slide.media ? slide.mediaType : "swatch"}
+                      {inherits && product ? " · follows product" : ""}
                     </div>
                   </div>
 
@@ -210,9 +228,12 @@ export default function CarouselManager() {
                       <div className="form-group">
                         <label>Headline</label>
                         <input
-                          value={slide.headline}
+                          value={slide.headline ?? ""}
+                          placeholder={product ? product.name : "Slide headline"}
                           onChange={(e) =>
-                            updateSlide(slide.id, { headline: e.target.value })
+                            updateSlide(slide.id, {
+                              headline: e.target.value || null,
+                            })
                           }
                         />
                       </div>
@@ -240,9 +261,12 @@ export default function CarouselManager() {
                       <label>Description</label>
                       <textarea
                         rows={2}
-                        value={slide.description}
+                        value={slide.description ?? ""}
+                        placeholder={product ? product.desc : "Slide description"}
                         onChange={(e) =>
-                          updateSlide(slide.id, { description: e.target.value })
+                          updateSlide(slide.id, {
+                            description: e.target.value || null,
+                          })
                         }
                       />
                     </div>
@@ -260,11 +284,13 @@ export default function CarouselManager() {
                       <div className="form-group">
                         <label>Button link</label>
                         <input
-                          value={slide.ctaHref}
+                          value={slide.ctaHref ?? ""}
+                          placeholder={r.ctaHref}
                           onChange={(e) =>
-                            updateSlide(slide.id, { ctaHref: e.target.value })
+                            updateSlide(slide.id, {
+                              ctaHref: e.target.value || null,
+                            })
                           }
-                          placeholder="/shop/new"
                         />
                       </div>
                     </div>
@@ -299,8 +325,14 @@ export default function CarouselManager() {
                       )}
                       <div className="field-help">
                         With no media the slide uses the linked product's
-                        garment swatch. Images under 1.2MB, video under 2.5MB.
+                        photo. Images under 1.2MB, video under 2.5MB.
                       </div>
+                      {product && (
+                        <div className="field-help">
+                          Leave headline, description or link empty to follow
+                          the product — they then update whenever you edit it.
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -313,7 +345,9 @@ export default function CarouselManager() {
       <div className="admin-note">
         Slides save as you type and appear on the runway immediately. Only the
         first seven visible slides walk — anything below that is greyed out
-        here. Deleting a product unlinks its slide rather than removing it.
+        here. New products join the carousel automatically. Deleting a product
+        removes its slide only if you never customised it; a slide you edited
+        is kept and simply unlinked.
       </div>
     </motion.div>
   );

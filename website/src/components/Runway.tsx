@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatPrice, useStore } from "../store/useStore";
 import GarmentSwatch from "./GarmentSwatch";
+import { resolveSlide } from "../lib/slides";
 import { useToast } from "./Toast";
 
 /* Path keyframes lifted verbatim from the original runway. */
@@ -77,12 +78,7 @@ export default function Runway() {
       slides
         .filter((sl) => sl.visible)
         .slice(0, MAX_LOOKS)
-        .map((sl) => ({
-          slide: sl,
-          product: sl.productId
-            ? catalog.find((p) => p.id === sl.productId) ?? null
-            : null,
-        })),
+        .map((sl) => resolveSlide(sl, catalog)),
     [slides, catalog]
   );
   /* Looks sit a fixed SPACING apart and the cycle runs longer than the visible
@@ -244,7 +240,6 @@ export default function Runway() {
   }, [items.length]);
 
   const active = openIndex !== null ? items[openIndex] ?? null : null;
-  const activeSlide = active?.slide ?? null;
   const activeProduct = active?.product ?? null;
 
   if (items.length === 0) {
@@ -264,7 +259,7 @@ export default function Runway() {
     <div className="runway-root">
       <div className="stage" ref={stageRef}>
         <div id="models">
-          {items.map(({ slide, product }, i) => (
+          {items.map(({ slide, product, headline }, i) => (
             <button
               key={slide.id}
               ref={(el) => {
@@ -276,7 +271,7 @@ export default function Runway() {
               onMouseEnter={() => onEnter(i)}
               onMouseLeave={onLeave}
               onClick={() => openDetail(i)}
-              aria-label={`View ${slide.headline}`}
+              aria-label={`View ${headline}`}
               tabIndex={-1}
             >
               <div className="model-inner">
@@ -311,9 +306,7 @@ export default function Runway() {
                   </div>
                 ) : (
                   <div className="fill runway-garment">
-                    <span className="runway-slide-title">
-                      {slide.headline}
-                    </span>
+                    <span className="runway-slide-title">{headline}</span>
                   </div>
                 )}
               </div>
@@ -330,8 +323,8 @@ export default function Runway() {
       )}
 
       <div className={`panel panel-left${active ? " visible" : ""}`}>
-        <div className="name">{activeSlide?.headline}</div>
-        <div className="desc">{activeSlide?.description}</div>
+        <div className="name">{active?.headline}</div>
+        <div className="desc">{active?.description}</div>
         <div className="meta">{activeProduct?.category}</div>
       </div>
 
@@ -351,18 +344,18 @@ export default function Runway() {
                 1
               );
               toast("Added to cart");
-            } else if (activeSlide?.ctaHref) {
-              navigate(activeSlide.ctaHref);
+            } else if (active?.ctaHref) {
+              navigate(active.ctaHref);
             }
           }}
         >
-          {activeSlide?.ctaLabel || "Preorder"}
+          {active?.ctaLabel || "Preorder"}
         </button>
         <button
           className="panel-ghost-btn"
           onClick={(e) => {
             e.stopPropagation();
-            if (activeSlide?.ctaHref) navigate(activeSlide.ctaHref);
+            if (active?.ctaHref) navigate(active.ctaHref);
           }}
         >
           View details

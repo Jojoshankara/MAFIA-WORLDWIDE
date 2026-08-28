@@ -11,6 +11,7 @@ import type {
   Slide,
 } from "../types";
 import { seedSlides } from "../data/slides";
+import { isPlainSlide, slideForProduct } from "../lib/slides";
 import { BRAND } from "../config/brand";
 import { SEED_PRODUCTS } from "../data/products";
 import { sha256 } from "../lib/hash";
@@ -73,6 +74,8 @@ interface StoreState {
   removeSlide: (id: string) => void;
   moveSlide: (id: string, direction: -1 | 1) => void;
   resetSlides: () => void;
+  /** Add slides for any catalog product that has none. */
+  syncSlidesWithCatalog: () => number;
 
   /* ---- backup / restore ---- */
   restoreBackup: (payload: {
@@ -165,7 +168,12 @@ export const useStore = create<StoreState>()(
 
       /* ---------- catalog ---------- */
       catalog: SEED_PRODUCTS,
-      addProduct: (product) => set((s) => ({ catalog: [product, ...s.catalog] })),
+      addProduct: (product) =>
+        set((s) => ({
+          catalog: [product, ...s.catalog],
+          // New stock appears in the carousel automatically.
+          slides: [...s.slides, slideForProduct(product)],
+        })),
       updateProduct: (id, patch) =>
         set((s) => ({
           catalog: s.catalog.map((p) => (p.id === id ? { ...p, ...patch } : p)),
@@ -177,10 +185,12 @@ export const useStore = create<StoreState>()(
           cart: s.cart.filter((l) => l.productId !== id),
           wishlist: s.wishlist.filter((w) => w !== id),
           recentlyViewed: s.recentlyViewed.filter((r) => r !== id),
-          // unlink rather than delete: the slide keeps its own copy and media
-          slides: s.slides.map((sl) =>
-            sl.productId === id ? { ...sl, productId: null } : sl
-          ),
+          // A slide that only mirrored this product goes with it; one the
+          // owner customised is kept and simply unlinked, so their work
+          // is never destroyed by a delete elsewhere.
+          slides: s.slides
+            .filter((sl) => !(sl.productId === id && isPlainSlide(sl)))
+            .map((sl) => (sl.productId === id ? { ...sl, productId: null } : sl)),
         })),
       resetCatalog: () => set({ catalog: SEED_PRODUCTS }),
 
@@ -203,6 +213,14 @@ export const useStore = create<StoreState>()(
           return { slides };
         }),
       resetSlides: () => set({ slides: seedSlides() }),
+      syncSlidesWithCatalog: () => {
+        const { catalog, slides } = get();
+        const linked = new Set(slides.map((s) => s.productId).filter(Boolean));
+        const missing = catalog.filter((p) => !linked.has(p.id));
+        if (missing.length === 0) return 0;
+        set({ slides: [...slides, ...missing.map(slideForProduct)] });
+        return missing.length;
+      },
 
       /* ---------- backup / restore ---------- */
       restoreBackup: (payload) =>
@@ -379,7 +397,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 9,
+      version: 10,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -409,13 +427,26 @@ export const useStore = create<StoreState>()(
         // v7 -> v8: settings gained imageAdjust. Merging DEFAULT_SETTINGS in
         // restoreBackup/migrate covers it, but the catalog also moved to
         // square-canvas photos, so reseed it once more.
-        if (version >= 4 && version <= 8) {
+        if (version >= 4 && version <= 9) {
           return {
             ...old,
             catalog: SEED_PRODUCTS,
             // Merge over defaults so settings added since the stored version
             // exist rather than being undefined.
             settings: { ...DEFAULT_SETTINGS, ...(old.settings ?? {}) },
+            // Slides that merely echoed their product now inherit instead,
+            // so future product edits flow through to the carousel.
+            slides: (old.slides ?? []).map((sl) => {
+              const p = SEED_PRODUCTS.find((x) => x.id === sl.productId);
+              if (!p) return sl;
+              return {
+                ...sl,
+                headline: sl.headline === p.name ? null : sl.headline,
+                description: sl.description === p.desc ? null : sl.description,
+                ctaHref:
+                  sl.ctaHref === `/product/${p.slug}` ? null : sl.ctaHref,
+              };
+            }),
             cart: [],
             wishlist: [],
             recentlyViewed: [],

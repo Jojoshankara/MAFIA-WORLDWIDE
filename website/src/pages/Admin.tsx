@@ -397,7 +397,7 @@ export default function Admin() {
                           className="admin-input num"
                           type="number"
                           min={0}
-                          step={10}
+                          step="any"
                           value={p.price}
                           onChange={(e) =>
                             updateProduct(p.id, {
@@ -589,7 +589,7 @@ export default function Admin() {
                   id="p-price"
                   type="number"
                   min={0}
-                  step={10}
+                  step="any"
                   value={draft.price}
                   onChange={(e) => setField("price", e.target.value)}
                 />
@@ -600,7 +600,7 @@ export default function Admin() {
                   id="p-compare"
                   type="number"
                   min={0}
-                  step={10}
+                  step="any"
                   value={draft.compareAt}
                   onChange={(e) => setField("compareAt", e.target.value)}
                   placeholder="Shows a SALE badge"
