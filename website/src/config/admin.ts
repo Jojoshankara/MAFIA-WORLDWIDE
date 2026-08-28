@@ -16,9 +16,9 @@
  */
 // >>> EDIT: the owner login. Change both of these before anyone else uses the site.
 export const OWNER_EMAIL = "owner@mafiawrldwideclothing.com";
-export const OWNER_PASSCODE = "MAFIA-ADMIN";
+export const OWNER_PASSCODE = "MW-8XL2K-NP5MS";
 export const OWNER_NAME = "Store Owner";
 
 /** Shows the demo credentials on the login screen. Set false for a demo/pitch. */
 // >>> EDIT: set to false to stop showing the demo credentials on the login screen.
-export const SHOW_DEMO_HINT = true;
+export const SHOW_DEMO_HINT = false;

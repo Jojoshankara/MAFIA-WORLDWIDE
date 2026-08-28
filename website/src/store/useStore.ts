@@ -72,6 +72,15 @@ interface StoreState {
   moveSlide: (id: string, direction: -1 | 1) => void;
   resetSlides: () => void;
 
+  /* ---- backup / restore ---- */
+  restoreBackup: (payload: {
+    catalog: Product[];
+    slides: Slide[];
+    settings: SiteSettings;
+    orders: Order[];
+    accounts?: Account[];
+  }) => void;
+
   /* ---- site copy & assets ---- */
   settings: SiteSettings;
   updateSettings: (patch: Partial<SiteSettings>) => void;
@@ -190,6 +199,23 @@ export const useStore = create<StoreState>()(
           return { slides };
         }),
       resetSlides: () => set({ slides: seedSlides() }),
+
+      /* ---------- backup / restore ---------- */
+      restoreBackup: (payload) =>
+        set((s) => ({
+          catalog: payload.catalog,
+          slides: payload.slides,
+          // Merge over defaults so a backup made before a new setting existed
+          // does not leave that setting undefined.
+          settings: { ...DEFAULT_SETTINGS, ...payload.settings },
+          orders: payload.orders,
+          accounts: payload.accounts ?? s.accounts,
+          // A restored catalog invalidates anything referencing old products.
+          cart: [],
+          wishlist: [],
+          recentlyViewed: [],
+          lastOrder: null,
+        })),
 
       /* ---------- site copy & assets ---------- */
       settings: DEFAULT_SETTINGS,

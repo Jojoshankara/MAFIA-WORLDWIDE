@@ -7,6 +7,7 @@ import { useToast } from "../components/Toast";
 import type { Category, Colourway, Product } from "../types";
 import CarouselManager from "../components/admin/CarouselManager";
 import BrandingEditor from "../components/admin/BrandingEditor";
+import BackupPanel from "../components/admin/BackupPanel";
 
 /** Named colourways the owner can pick by name when adding a piece. */
 const PALETTE: Record<string, Colourway> = {
@@ -65,7 +66,7 @@ const emptyDraft = {
 };
 
 type Draft = typeof emptyDraft;
-type Tab = "inventory" | "add" | "carousel" | "branding" | "orders";
+type Tab = "inventory" | "add" | "carousel" | "branding" | "orders" | "backup";
 
 export default function Admin() {
   const session = useStore((s) => s.session);
@@ -279,6 +280,12 @@ export default function Admin() {
           onClick={() => setTab("orders")}
         >
           Orders ({orders.length})
+        </button>
+        <button
+          className={`chip${tab === "backup" ? " active" : ""}`}
+          onClick={() => setTab("backup")}
+        >
+          Backup
         </button>
       </div>
 
@@ -737,6 +744,9 @@ export default function Admin() {
 
       {/* ---------------- BRANDING ---------------- */}
       {tab === "branding" && <BrandingEditor />}
+
+      {/* ---------------- BACKUP ---------------- */}
+      {tab === "backup" && <BackupPanel />}
 
       {/* ---------------- ORDERS ---------------- */}
       {tab === "orders" && (
