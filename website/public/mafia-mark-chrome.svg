@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="200" viewBox="0 0 240 200" role="img" aria-label="MAFIA">
+  <defs>
+    <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%"   stop-color="#ffffff"/>
+      <stop offset="18%"  stop-color="#d8dde3"/>
+      <stop offset="38%"  stop-color="#f4f6f8"/>
+      <stop offset="55%"  stop-color="#aeb6c0"/>
+      <stop offset="72%"  stop-color="#eef0f3"/>
+      <stop offset="100%" stop-color="#c3cad2"/>
+    </linearGradient>
+    <linearGradient id="irid" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%"   stop-color="#7de3ff" stop-opacity="0.55"/>
+      <stop offset="30%"  stop-color="#b98cff" stop-opacity="0.30"/>
+      <stop offset="55%"  stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="78%"  stop-color="#ffd28c" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#8cffc4" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <polygon points="10,190 46.6,103.1 62,10 25.4,96.9"   fill="url(#chrome)"/>
+    <polygon points="62,10 101,96.8 120,190 81,103.2"     fill="url(#chrome)"/>
+    <polygon points="120,190 139,96.8 178,10 159,103.2"   fill="url(#chrome)"/>
+    <polygon points="178,10 214.6,96.9 230,190 193.4,103.1" fill="url(#chrome)"/>
+  </g>
+  <g>
+    <polygon points="10,190 46.6,103.1 62,10 25.4,96.9"   fill="url(#irid)"/>
+    <polygon points="62,10 101,96.8 120,190 81,103.2"     fill="url(#irid)"/>
+    <polygon points="120,190 139,96.8 178,10 159,103.2"   fill="url(#irid)"/>
+    <polygon points="178,10 214.6,96.9 230,190 193.4,103.1" fill="url(#irid)"/>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-width="1.1" stroke-opacity="0.85">
+    <polygon points="10,190 46.6,103.1 62,10 25.4,96.9"/>
+    <polygon points="62,10 101,96.8 120,190 81,103.2"/>
+    <polygon points="120,190 139,96.8 178,10 159,103.2"/>
+    <polygon points="178,10 214.6,96.9 230,190 193.4,103.1"/>
+  </g>
+</svg>

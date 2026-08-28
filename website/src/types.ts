@@ -1,0 +1,135 @@
+export type Category = "apparel" | "headwear" | "accessories" | "archive";
+
+/** A colourway the garment is produced in. */
+export interface Colourway {
+  /** Display name, e.g. "Black". */
+  name: string;
+  /** Garment body colour. */
+  hex: string;
+  /** Print / graphic colour that sits on the body. */
+  ink: string;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  name: string;
+  brand: string;
+  desc: string;
+  price: number;
+  compareAt?: number;
+  img: string | null;
+  category: Category;
+  sizes: string[];
+  colours: Colourway[];
+  /** Short label rendered on the garment swatch in place of photography. */
+  graphicText?: string;
+  /** Silhouette drawn when there is no product photograph. */
+  silhouette?:
+    | "tee"
+    | "crop"
+    | "tank"
+    | "hoodie"
+    | "jersey"
+    | "pants"
+    | "cap"
+    | "snapback"
+    | "shirt";
+  highlights: string[];
+  details: string;
+  tags: string[];
+  stock: number;
+  isNew?: boolean;
+}
+
+export interface CartLine {
+  id: string;
+  productId: string;
+  name: string;
+  price: number;
+  img: string | null;
+  size: string;
+  colour: string;
+  quantity: number;
+  slug: string;
+}
+
+export interface OrderCustomer {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  shipping: {
+    address: string;
+    city: string;
+    state: string;
+    postal: string;
+    country: string;
+  };
+}
+
+export interface Account {
+  name: string;
+  email: string;
+  /** SHA-256 of the password. Demo-grade only — see src/lib/hash.ts. */
+  passwordHash: string;
+  createdAt: string;
+}
+
+export interface SessionUser {
+  name: string;
+  email: string;
+  role: "customer" | "owner";
+}
+
+export interface Order {
+  orderNumber: string;
+  /** Email of the signed-in account that placed it, if any. */
+  userEmail?: string;
+  paymentRef: string;
+  paymentMethod: string;
+  customer: OrderCustomer;
+  items: CartLine[];
+  subtotal: number;
+  shipping: number;
+  discount: number;
+  tax: number;
+  total: number;
+  timestamp: string;
+}
+
+/* ---------------- Carousel ---------------- */
+
+export interface Slide {
+  id: string;
+  /** Linked product — supplies the garment swatch, price and CTA target. */
+  productId: string | null;
+  /** Custom media as a data URL. Overrides the product swatch when set. */
+  media: string | null;
+  mediaType: "image" | "video";
+  headline: string;
+  description: string;
+  ctaLabel: string;
+  /** Internal route or absolute URL. */
+  ctaHref: string;
+  visible: boolean;
+}
+
+/* ---------------- Editable site copy & assets ---------------- */
+
+export interface SiteSettings {
+  /** Data URL overriding the packaged logo. */
+  logo: string | null;
+  /** Data URL overriding the packaged favicon. */
+  favicon: string | null;
+  brandName: string;
+  tagline: string;
+  /** Small cue under the tagline on the runway. */
+  runwayCue: string;
+  bannerText: string;
+  bannerEnabled: boolean;
+  collectionSubtitle: string;
+  journalSubtitle: string;
+  footerBlurb: string;
+  newsletterNote: string;
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="MAFIA globe">
+  <g fill="none" stroke="currentColor" stroke-width="6">
+    <circle cx="120" cy="120" r="86"/>
+    <ellipse cx="120" cy="120" rx="40" ry="86"/>
+    <line x1="34" y1="120" x2="206" y2="120"/>
+    <line x1="48" y1="72" x2="192" y2="72"/>
+    <line x1="48" y1="168" x2="192" y2="168"/>
+  </g>
+  <g fill="currentColor" stroke="none">
+    <polygon points="120,28 138,120 120,212 102,120"/>
+    <polygon points="76,52 92,124 74,196 62,124"/>
+    <polygon points="164,52 178,124 166,196 148,124"/>
+  </g>
+</svg>

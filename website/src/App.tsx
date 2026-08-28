@@ -1,0 +1,125 @@
+import { useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+
+import Header from "./components/Header";
+import BottomNav from "./components/BottomNav";
+import Footer from "./components/Footer";
+import SearchOverlay from "./components/SearchOverlay";
+import SplashScreen from "./components/SplashScreen";
+import CartNotificationDrawer from "./components/CartNotificationDrawer";
+import { useStore } from "./store/useStore";
+
+import Home from "./pages/Home";
+import Collection from "./pages/Collection";
+import Product from "./pages/Product";
+import Cart from "./pages/Cart";
+import Checkout from "./pages/Checkout";
+import Confirmation from "./pages/Confirmation";
+import Wishlist from "./pages/Wishlist";
+import Account from "./pages/Account";
+import SignIn from "./pages/SignIn";
+import AdminLogin from "./pages/AdminLogin";
+import Admin from "./pages/Admin";
+import Journal from "./pages/Journal";
+import JournalPost from "./pages/JournalPost";
+import Info from "./pages/Info";
+import NotFound from "./pages/NotFound";
+
+const INFO_ROUTES = [
+  "shipping",
+  "sizing",
+  "faq",
+  "about",
+  "stockists",
+  "privacy",
+  "terms",
+];
+
+export default function App() {
+  const location = useLocation();
+  const theme = useStore((s) => s.theme);
+  const settings = useStore((s) => s.settings);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const isHome = location.pathname === "/";
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  /* Owner-set favicon and document title, applied live. */
+  useEffect(() => {
+    const href = settings.favicon ?? "/mafia-logo.svg";
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }, [settings.favicon]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <>
+      {/* Plays once per browsing session, then unmounts itself entirely. */}
+      <SplashScreen />
+
+      {!isHome && settings.bannerEnabled && settings.bannerText.trim() && (
+        <div className="utility-banner">{settings.bannerText}</div>
+      )}
+
+      <Header floating={isHome} />
+
+      <div className={isHome ? undefined : "page"}>
+        <AnimatePresence mode="wait">
+          <motion.main
+            key={location.pathname}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            style={{ flex: 1, display: "flex", flexDirection: "column" }}
+          >
+            <Routes location={location}>
+              <Route path="/" element={<Home />} />
+              <Route path="/shop" element={<Navigate to="/shop/all" replace />} />
+              <Route path="/shop/:category" element={<Collection />} />
+              <Route path="/product/:slug" element={<Product />} />
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/confirmation" element={<Confirmation />} />
+              <Route path="/journal" element={<Journal />} />
+              <Route path="/journal/:slug" element={<JournalPost />} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/account" element={<Account />} />
+              <Route path="/signin" element={<SignIn />} />
+              <Route path="/admin/login" element={<AdminLogin />} />
+              <Route path="/admin" element={<Admin />} />
+              {INFO_ROUTES.map((r) => (
+                <Route key={r} path={`/${r}`} element={<Info />} />
+              ))}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </motion.main>
+        </AnimatePresence>
+
+        {!isHome && <Footer />}
+      </div>
+
+      <BottomNav onOpenSearch={() => setSearchOpen(true)} />
+      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <CartNotificationDrawer />
+    </>
+  );
+}

@@ -1,0 +1,426 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type {
+  Account,
+  CartLine,
+  Order,
+  Product,
+  SessionUser,
+  SiteSettings,
+  Slide,
+} from "../types";
+import { seedSlides } from "../data/slides";
+import { BRAND } from "../config/brand";
+import { SEED_PRODUCTS } from "../data/products";
+import { sha256 } from "../lib/hash";
+import {
+  OWNER_EMAIL,
+  OWNER_NAME,
+  OWNER_PASSCODE,
+} from "../config/admin";
+
+export type Theme = "light" | "dark";
+
+// >>> EDIT: discount codes. "percent" takes % off, "flat" gives free shipping.
+const PROMO_CODES: Record<string, { type: "percent" | "flat"; value: number }> = {
+  MAFIA10: { type: "percent", value: 10 },
+  MAFIA20: { type: "percent", value: 20 },
+  FREESHIP: { type: "flat", value: 0 },
+};
+
+// >>> EDIT: default site copy (banner, subtitles, footer text).
+// The owner panel overrides these; these are the fallbacks.
+export const DEFAULT_SETTINGS: SiteSettings = {
+  logo: null,
+  favicon: null,
+  brandName: BRAND.fullName,
+  tagline: BRAND.tagline,
+  runwayCue: "Click a look to open it",
+  bannerText:
+    "Free shipping in Ghana over GH\u20B51,500 \u00B7 Use code MAFIA10 for 10% off",
+  bannerEnabled: true,
+  collectionSubtitle: "Limited runs. Once they're gone, they're gone.",
+  journalSubtitle: "Drops, lookbooks and notes from the house.",
+  footerBlurb:
+    "Built in Accra. Worn worldwide. Small runs, heavy fabrics, no restocks.",
+  newsletterNote: "Join the waitlist for early access to every drop.",
+};
+
+// >>> EDIT: tax rate — 0.18 means 18%.
+export const TAX_RATE = 0.18;
+// >>> EDIT: flat shipping fee in GH cedis.
+export const SHIPPING_FLAT = 60;
+// >>> EDIT: spend above this and shipping is free.
+export const FREE_SHIPPING_THRESHOLD = 1500;
+
+interface StoreState {
+  theme: Theme;
+  toggleTheme: () => void;
+
+  /* ---- catalog (owner-editable) ---- */
+  catalog: Product[];
+  addProduct: (product: Product) => void;
+  updateProduct: (id: string, patch: Partial<Product>) => void;
+  removeProduct: (id: string) => void;
+  resetCatalog: () => void;
+
+  /* ---- carousel ---- */
+  slides: Slide[];
+  addSlide: (slide: Slide) => void;
+  updateSlide: (id: string, patch: Partial<Slide>) => void;
+  removeSlide: (id: string) => void;
+  moveSlide: (id: string, direction: -1 | 1) => void;
+  resetSlides: () => void;
+
+  /* ---- site copy & assets ---- */
+  settings: SiteSettings;
+  updateSettings: (patch: Partial<SiteSettings>) => void;
+  resetSettings: () => void;
+
+  /* ---- cart ---- */
+  cart: CartLine[];
+  addToCart: (
+    product: Product,
+    size: string,
+    colour: string,
+    quantity: number
+  ) => void;
+  removeFromCart: (lineId: string) => void;
+  setQuantity: (lineId: string, quantity: number) => void;
+  clearCart: () => void;
+
+  wishlist: string[];
+  toggleWishlist: (productId: string) => void;
+
+  recentlyViewed: string[];
+  markViewed: (productId: string) => void;
+
+  promo: string | null;
+  promoError: string | null;
+  applyPromo: (code: string) => void;
+  clearPromo: () => void;
+
+  lastAdded: CartLine | null;
+  drawerOpen: boolean;
+  openDrawer: (line: CartLine) => void;
+  closeDrawer: () => void;
+
+  buyNowLine: CartLine | null;
+  setBuyNow: (line: CartLine | null) => void;
+
+  /* ---- orders ---- */
+  orders: Order[];
+  addOrder: (order: Order) => void;
+  lastOrder: Order | null;
+
+  /* ---- accounts & session ---- */
+  accounts: Account[];
+  session: SessionUser | null;
+  signUp: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<string | null>;
+  signIn: (email: string, password: string) => Promise<string | null>;
+  ownerSignIn: (email: string, passcode: string) => string | null;
+  signOut: () => void;
+}
+
+/** The subset of state written to localStorage. */
+type PersistedSlice = Pick<
+  StoreState,
+  | "theme"
+  | "catalog"
+  | "slides"
+  | "settings"
+  | "cart"
+  | "wishlist"
+  | "recentlyViewed"
+  | "promo"
+  | "orders"
+  | "lastOrder"
+  | "accounts"
+  | "session"
+>;
+
+export const useStore = create<StoreState>()(
+  persist(
+    (set, get) => ({
+      theme: "light",
+      toggleTheme: () =>
+        set((s) => ({ theme: s.theme === "light" ? "dark" : "light" })),
+
+      /* ---------- catalog ---------- */
+      catalog: SEED_PRODUCTS,
+      addProduct: (product) => set((s) => ({ catalog: [product, ...s.catalog] })),
+      updateProduct: (id, patch) =>
+        set((s) => ({
+          catalog: s.catalog.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        })),
+      removeProduct: (id) =>
+        set((s) => ({
+          catalog: s.catalog.filter((p) => p.id !== id),
+          // drop any dangling references so the cart/wishlist stay coherent
+          cart: s.cart.filter((l) => l.productId !== id),
+          wishlist: s.wishlist.filter((w) => w !== id),
+          recentlyViewed: s.recentlyViewed.filter((r) => r !== id),
+          // unlink rather than delete: the slide keeps its own copy and media
+          slides: s.slides.map((sl) =>
+            sl.productId === id ? { ...sl, productId: null } : sl
+          ),
+        })),
+      resetCatalog: () => set({ catalog: SEED_PRODUCTS }),
+
+      /* ---------- carousel ---------- */
+      slides: seedSlides(),
+      addSlide: (slide) => set((s) => ({ slides: [...s.slides, slide] })),
+      updateSlide: (id, patch) =>
+        set((s) => ({
+          slides: s.slides.map((sl) => (sl.id === id ? { ...sl, ...patch } : sl)),
+        })),
+      removeSlide: (id) =>
+        set((s) => ({ slides: s.slides.filter((sl) => sl.id !== id) })),
+      moveSlide: (id, direction) =>
+        set((s) => {
+          const slides = [...s.slides];
+          const i = slides.findIndex((sl) => sl.id === id);
+          const j = i + direction;
+          if (i < 0 || j < 0 || j >= slides.length) return {};
+          [slides[i], slides[j]] = [slides[j], slides[i]];
+          return { slides };
+        }),
+      resetSlides: () => set({ slides: seedSlides() }),
+
+      /* ---------- site copy & assets ---------- */
+      settings: DEFAULT_SETTINGS,
+      updateSettings: (patch) =>
+        set((s) => ({ settings: { ...s.settings, ...patch } })),
+      resetSettings: () => set({ settings: DEFAULT_SETTINGS }),
+
+      /* ---------- cart ---------- */
+      cart: [],
+      addToCart: (product, size, colour, quantity) => {
+        const lineId = `${product.id}::${size}::${colour}`;
+        const cart = [...get().cart];
+        const existing = cart.find((l) => l.id === lineId);
+        let line: CartLine;
+        if (existing) {
+          existing.quantity = Math.min(existing.quantity + quantity, 99);
+          line = existing;
+        } else {
+          line = {
+            id: lineId,
+            productId: product.id,
+            name: product.name,
+            price: product.price,
+            img: product.img,
+            size,
+            colour,
+            quantity,
+            slug: product.slug,
+          };
+          cart.push(line);
+        }
+        set({ cart, lastAdded: { ...line, quantity }, drawerOpen: true });
+      },
+      removeFromCart: (lineId) =>
+        set((s) => ({ cart: s.cart.filter((l) => l.id !== lineId) })),
+      setQuantity: (lineId, quantity) =>
+        set((s) => ({
+          cart:
+            quantity <= 0
+              ? s.cart.filter((l) => l.id !== lineId)
+              : s.cart.map((l) =>
+                  l.id === lineId ? { ...l, quantity: Math.min(quantity, 99) } : l
+                ),
+        })),
+      clearCart: () => set({ cart: [], promo: null }),
+
+      wishlist: [],
+      toggleWishlist: (productId) =>
+        set((s) => ({
+          wishlist: s.wishlist.includes(productId)
+            ? s.wishlist.filter((id) => id !== productId)
+            : [...s.wishlist, productId],
+        })),
+
+      recentlyViewed: [],
+      markViewed: (productId) =>
+        set((s) => ({
+          recentlyViewed: [
+            productId,
+            ...s.recentlyViewed.filter((id) => id !== productId),
+          ].slice(0, 6),
+        })),
+
+      promo: null,
+      promoError: null,
+      applyPromo: (code) => {
+        const key = code.trim().toUpperCase();
+        if (PROMO_CODES[key]) set({ promo: key, promoError: null });
+        else set({ promo: null, promoError: "Invalid code" });
+      },
+      clearPromo: () => set({ promo: null, promoError: null }),
+
+      lastAdded: null,
+      drawerOpen: false,
+      openDrawer: (line) => set({ lastAdded: line, drawerOpen: true }),
+      closeDrawer: () => set({ drawerOpen: false }),
+
+      buyNowLine: null,
+      setBuyNow: (line) => set({ buyNowLine: line }),
+
+      /* ---------- orders ---------- */
+      orders: [],
+      lastOrder: null,
+      addOrder: (order) =>
+        set((s) => {
+          // decrement stock so the owner's inventory reflects what sold
+          const catalog = s.catalog.map((p) => {
+            const sold = order.items
+              .filter((l) => l.productId === p.id)
+              .reduce((n, l) => n + l.quantity, 0);
+            return sold ? { ...p, stock: Math.max(p.stock - sold, 0) } : p;
+          });
+          return { orders: [order, ...s.orders], lastOrder: order, catalog };
+        }),
+
+      /* ---------- accounts & session ---------- */
+      accounts: [],
+      session: null,
+
+      signUp: async (name, email, password) => {
+        const clean = email.trim().toLowerCase();
+        if (!name.trim()) return "Enter your name";
+        if (!/^\S+@\S+\.\S+$/.test(clean)) return "Enter a valid email address";
+        if (password.length < 8) return "Password must be at least 8 characters";
+        if (clean === OWNER_EMAIL.toLowerCase())
+          return "That address is reserved";
+        if (get().accounts.some((a) => a.email === clean))
+          return "An account with that email already exists";
+
+        const account: Account = {
+          name: name.trim(),
+          email: clean,
+          passwordHash: await sha256(password),
+          createdAt: new Date().toISOString(),
+        };
+        set((s) => ({
+          accounts: [...s.accounts, account],
+          session: { name: account.name, email: account.email, role: "customer" },
+        }));
+        return null;
+      },
+
+      signIn: async (email, password) => {
+        const clean = email.trim().toLowerCase();
+        const account = get().accounts.find((a) => a.email === clean);
+        const hash = await sha256(password);
+        if (!account || account.passwordHash !== hash)
+          return "Email or password is incorrect";
+        set({
+          session: { name: account.name, email: account.email, role: "customer" },
+        });
+        return null;
+      },
+
+      ownerSignIn: (email, passcode) => {
+        if (
+          email.trim().toLowerCase() !== OWNER_EMAIL.toLowerCase() ||
+          passcode !== OWNER_PASSCODE
+        )
+          return "Owner email or passcode is incorrect";
+        set({
+          session: { name: OWNER_NAME, email: OWNER_EMAIL, role: "owner" },
+        });
+        return null;
+      },
+
+      signOut: () => set({ session: null }),
+    }),
+    {
+      // >>> EDIT: bump `version` whenever you change the shape of saved data,
+      // otherwise returning visitors load old data and things break.
+      name: "mafia-worldwide",
+      version: 4,
+      partialize: (s) => ({
+        theme: s.theme,
+        catalog: s.catalog,
+        slides: s.slides,
+        settings: s.settings,
+        cart: s.cart,
+        wishlist: s.wishlist,
+        recentlyViewed: s.recentlyViewed,
+        promo: s.promo,
+        orders: s.orders,
+        lastOrder: s.lastOrder,
+        accounts: s.accounts,
+        session: s.session,
+      }),
+      migrate: (persisted, version) => {
+        const old = (persisted ?? {}) as Partial<PersistedSlice>;
+        // v1 predates the catalog, accounts and order history. v2 predates
+        // colourways, so its cart lines and catalog are both stale — reseed the
+        // catalog and drop the cart rather than half-restoring.
+        if (version < 4) {
+          return {
+            ...old,
+            catalog: SEED_PRODUCTS,
+            slides: seedSlides(),
+            settings: DEFAULT_SETTINGS,
+            cart: [],
+            wishlist: [],
+            recentlyViewed: [],
+            accounts: old.accounts ?? [],
+            orders: old.orders ?? [],
+            session: old.session ?? null,
+            lastOrder: null,
+          } as PersistedSlice;
+        }
+        return old as PersistedSlice;
+      },
+    }
+  )
+);
+
+/* ---------- derived selectors ---------- */
+
+export const cartCount = (cart: CartLine[]) =>
+  cart.reduce((n, l) => n + l.quantity, 0);
+
+export const cartSubtotal = (cart: CartLine[]) =>
+  cart.reduce((n, l) => n + l.price * l.quantity, 0);
+
+export function computeTotals(lines: CartLine[], promo: string | null) {
+  const subtotal = cartSubtotal(lines);
+  let discount = 0;
+  let freeShip = false;
+  if (promo && PROMO_CODES[promo]) {
+    const rule = PROMO_CODES[promo];
+    if (rule.type === "percent") discount = (subtotal * rule.value) / 100;
+    else freeShip = true;
+  }
+  const shipping =
+    subtotal === 0 || freeShip || subtotal >= FREE_SHIPPING_THRESHOLD
+      ? 0
+      : SHIPPING_FLAT;
+  const taxable = Math.max(subtotal - discount, 0);
+  const tax = taxable * TAX_RATE;
+  return {
+    subtotal,
+    discount,
+    shipping,
+    tax,
+    total: taxable + tax + shipping,
+  };
+}
+
+export function formatPrice(amount: number) {
+  return (
+    "GH₵ " +
+    amount.toLocaleString("en-GH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
+}

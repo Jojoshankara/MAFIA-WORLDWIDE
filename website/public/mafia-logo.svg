@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="200" viewBox="0 0 240 200" role="img" aria-label="MAFIA">
+  <!-- Design-only mark: four crystalline blades forming an M.
+       Solid black so the theme logo filter inverts it to white in dark mode. -->
+  <g fill="#000000">
+    <polygon points="10,190 46.6,103.1 62,10 25.4,96.9"/>
+    <polygon points="62,10 101,96.8 120,190 81,103.2"/>
+    <polygon points="120,190 139,96.8 178,10 159,103.2"/>
+    <polygon points="178,10 214.6,96.9 230,190 193.4,103.1"/>
+  </g>
+</svg>

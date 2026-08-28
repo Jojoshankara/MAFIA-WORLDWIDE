@@ -1,0 +1,86 @@
+/* ==========================================================
+   Intro splash — pure CSS keyframes, no animation library.
+   Timeline (2.8s total):
+     0.00–0.45s  logo fades in from small
+     0.45–1.90s  scales up while rotating a full 360°
+     1.90–2.30s  logo fades out
+     2.20–2.80s  black overlay fades away, revealing the site
+   ========================================================== */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Clicks must not land on the site underneath mid-fade. */
+  pointer-events: none;
+  animation: splash-veil 2.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
+.splash-logo {
+  width: min(180px, 34vw);
+  height: auto;
+  display: block;
+  /* The packaged mark is black artwork — invert it to read on black. */
+  filter: invert(1);
+  transform-origin: center center;
+  animation: splash-mark 2.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes splash-mark {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) rotate(0deg);
+  }
+  16% {
+    opacity: 1;
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.12) rotate(360deg);
+  }
+  82% {
+    opacity: 0;
+    transform: scale(1.22) rotate(360deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22) rotate(360deg);
+  }
+}
+
+@keyframes splash-veil {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Users who ask for less motion get a brief hold and no spin. */
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    animation: splash-veil-reduced 0.6s ease forwards;
+  }
+  .splash-logo {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  @keyframes splash-veil-reduced {
+    0%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

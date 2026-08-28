@@ -1,0 +1,47 @@
+MAFIA WORLDWIDE — website files
+===============================
+
+WHAT'S IN THIS FOLDER
+
+  website/                 The site itself (all source code + assets)
+  website/dist/            Ready-to-deploy built version
+  spec/BUILD-SPEC.md       Full rebuild specification
+  mafia-worldwide-site.zip Backup copy of everything
+
+  RUN-WEBSITE.command      Double-click this to start the site
+
+
+TO RUN THE SITE
+
+  Double-click RUN-WEBSITE.command
+  Then open your browser at:  http://localhost:5173
+
+  (A Terminal window will open and stay open while the site runs.
+   Close that window to stop the site.)
+
+
+IF YOU PREFER THE TERMINAL
+
+  cd ~/Desktop/MAFIA/mafia-worldwide-website/website
+  npm run dev
+
+
+OWNER / ADMIN LOGIN
+
+  Go to:      http://localhost:5173/admin/login
+  Email:      owner@mafiawrldwideclothing.com
+  Passcode:   MAFIA-ADMIN
+
+  Note: this is not real security. There is no server, so the
+  passcode is inside the JavaScript and anyone can read it. It
+  keeps casual visitors out of the admin screens, nothing more.
+
+
+IMPORTANT — WHERE YOUR CONTENT LIVES
+
+  Your catalog edits, uploaded carousel images, branding changes,
+  customer accounts and orders are saved in your BROWSER, not in
+  these files. They stay on whichever browser you used.
+
+  Clearing your browser's site data will erase them, even though
+  these files are untouched.
