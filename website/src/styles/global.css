@@ -3434,6 +3434,350 @@ button.colour-dot.active {
 }
 
 /* ==========================================
+   24. PRODUCT PAGE — THREE-COLUMN STAGE
+   ========================================== */
+.pdp {
+  width: 100%;
+}
+
+/* The stage sits on the off-white fill so it reads as its own surface,
+   distinct from the page around it. */
+.pdp-stage {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr) 340px;
+  gap: 0;
+  background: var(--fill-color);
+  border-bottom: 1px solid var(--hairline);
+  /* Columns must stretch to the full row height, otherwise each sidebar is
+     only as tall as its own content and position:sticky has no room to
+     travel — it would scroll away with the page. */
+  align-items: stretch;
+}
+
+.pdp-col {
+  min-width: 0;
+}
+
+/* Sticky is what decouples the columns: the reel scrolls with the page while
+   the sidebars pin, then release naturally once the stage ends. No scroll
+   listener needed, so it never fights the browser's own momentum. */
+.pdp-sticky {
+  position: sticky;
+  top: 84px;
+  padding: 40px 28px 48px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.pdp-left .pdp-sticky {
+  border-right: 1px solid var(--hairline);
+}
+
+.pdp-right .pdp-sticky {
+  border-left: 1px solid var(--hairline);
+}
+
+/* ---- left panel ---- */
+.pdp-back {
+  background: none;
+  border: none;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.6;
+  margin-bottom: 28px;
+}
+
+.pdp-back:hover {
+  opacity: 1;
+}
+
+.pdp-name {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.3px;
+  text-transform: uppercase;
+  line-height: 1.1;
+  margin: 0 0 24px;
+}
+
+.pdp-in-colour {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  opacity: 0.55;
+  margin-top: 6px;
+  text-transform: none;
+}
+
+.pdp-fit span,
+.pdp-materials span {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  opacity: 0.5;
+  margin-bottom: 8px;
+}
+
+.pdp-fit p {
+  font-size: 12px;
+  line-height: 1.7;
+  opacity: 0.85;
+  margin: 0 0 24px;
+}
+
+.pdp-editorial {
+  font-size: 13px;
+  line-height: 1.8;
+  opacity: 0.9;
+  margin: 0 0 26px;
+}
+
+.pdp-materials ul {
+  margin: 0 0 26px;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.9;
+  opacity: 0.85;
+}
+
+.pdp-meta-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+/* ---- centre reel ---- */
+.pdp-reel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+}
+
+.pdp-frame {
+  margin: 0;
+  aspect-ratio: 4 / 5;
+  background: var(--bg-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pdp-frame img {
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+  object-fit: contain;
+  object-position: center;
+}
+
+/* ---- right panel ---- */
+.pdp-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.pdp-price-fig {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  letter-spacing: -0.8px;
+}
+
+.pdp-price-row s {
+  font-size: 16px;
+  opacity: 0.45;
+}
+
+.pdp-tax {
+  font-size: 10px;
+  opacity: 0.6;
+  letter-spacing: 0.4px;
+  margin-bottom: 20px;
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.size-pill {
+  min-width: 52px;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--pill-border);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.size-pill:hover {
+  border-color: var(--text-color);
+  transform: translateY(-1px);
+}
+
+.size-pill.active {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  border-color: var(--btn-bg);
+}
+
+.pdp-qty {
+  display: flex;
+  align-items: center;
+  width: 130px;
+  height: 42px;
+  border: 1px solid var(--pill-border);
+  border-radius: 100px;
+  margin-bottom: 14px;
+}
+
+.pdp-cta {
+  margin-bottom: 10px;
+}
+
+.pdp-save {
+  width: 100%;
+  height: 42px;
+  margin: 12px 0 24px;
+  background: none;
+  border: none;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  opacity: 0.75;
+}
+
+.pdp-save:hover {
+  opacity: 1;
+}
+
+.pdp-save-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.pdp-save-icon svg {
+  stroke: currentColor;
+  fill: none;
+}
+
+/* ---- below the stage ---- */
+.pdp-below {
+  padding-top: 8px;
+}
+
+.lookbook-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-auto-rows: 240px;
+  gap: 12px;
+}
+
+.lookbook-tile {
+  background: var(--fill-color);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lookbook-tile.tall {
+  grid-row: span 2;
+}
+
+.lookbook-tile img {
+  width: 100%;
+  height: 100%;
+  padding: 8%;
+  object-fit: contain;
+  object-position: center;
+  transition: transform 0.6s var(--ease-out);
+}
+
+.lookbook-tile:hover img {
+  transform: scale(1.05);
+}
+
+/* ---- responsive: the columns unstack, sticky is released ---- */
+@media (max-width: 1100px) {
+  .pdp-stage {
+    grid-template-columns: 260px minmax(0, 1fr) 300px;
+  }
+  .pdp-sticky {
+    padding: 28px 18px 34px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pdp-stage {
+    grid-template-columns: 1fr;
+  }
+  /* Pinning makes no sense in one column — let everything flow. */
+  .pdp-sticky {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 28px 20px;
+  }
+  .pdp-left .pdp-sticky,
+  .pdp-right .pdp-sticky {
+    border: none;
+    border-top: 1px solid var(--hairline);
+  }
+  /* Purchase panel first on small screens, reel above the editorial copy. */
+  .pdp-reel {
+    order: -1;
+  }
+  .lookbook-grid {
+    grid-auto-rows: 180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lookbook-tile img,
+  .size-pill {
+    transition: none;
+  }
+}
+
+/* ==========================================
    16. TOASTS
    ========================================== */
 .toast-stack {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { findBySlug } from "../data/products";
@@ -6,9 +6,14 @@ import { formatPrice, useStore } from "../store/useStore";
 import { useToast } from "../components/Toast";
 import { Accordion, AccordionItem } from "../components/Accordion";
 import ProductCard from "../components/ProductCard";
-import { HeartIcon } from "../components/Icons";
-import GarmentSwatch from "../components/GarmentSwatch";
 import ProductImage from "../components/ProductImage";
+import GarmentSwatch from "../components/GarmentSwatch";
+import { HeartIcon } from "../components/Icons";
+
+/** Distance one Page Up / Page Down pans the reel, as a share of the viewport. */
+const PAGE_STEP = 0.82;
+/** Distance a single arrow press pans. */
+const ARROW_STEP = 240;
 
 export default function Product() {
   const { slug = "" } = useParams();
@@ -23,12 +28,11 @@ export default function Product() {
   const markViewed = useStore((s) => s.markViewed);
   const toast = useToast();
 
-  const [size, setSize] = useState<string>("");
-  const [colour, setColour] = useState<string>("");
-  /** Which photo of the selected colourway is showing (0 = front). */
-  const [shot, setShot] = useState(0);
+  const [size, setSize] = useState("");
+  const [colour, setColour] = useState("");
   const [qty, setQty] = useState(1);
   const [sizeError, setSizeError] = useState(false);
+  const reelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -36,23 +40,78 @@ export default function Product() {
       document.title = `${product.name} — MAFIA WORLDWIDE`;
       setSize(product.sizes.length === 1 ? product.sizes[0] : "");
       setColour(product.colours[0]?.name ?? "");
-      setShot(0);
       setQty(1);
       setSizeError(false);
       markViewed(product.id);
     }
   }, [product, markViewed]);
 
+  /* Smooth keyboard panning down the reel. The browser jumps instantly on
+     Page Up/Down and arrows, which breaks the editorial feel, so we take
+     those over — but never while someone is typing or using a control. */
+  const onKey = useCallback((e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (
+      t &&
+      (t.tagName === "INPUT" ||
+        t.tagName === "TEXTAREA" ||
+        t.tagName === "SELECT" ||
+        t.isContentEditable)
+    )
+      return;
+
+    const page = window.innerHeight * PAGE_STEP;
+    let delta = 0;
+    if (e.key === "PageDown") delta = page;
+    else if (e.key === "PageUp") delta = -page;
+    else if (e.key === "ArrowDown") delta = ARROW_STEP;
+    else if (e.key === "ArrowUp") delta = -ARROW_STEP;
+    else return;
+
+    e.preventDefault();
+    window.scrollBy({ top: delta, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onKey]);
+
+  const activeColour = product?.colours.find((c) => c.name === colour);
+
+  /* The reel shows the chosen colourway first, then the other colourways as
+     further angles — an editorial run rather than a single hero shot. */
+  const reel = useMemo(() => {
+    if (!product) return [];
+    const chosen = activeColour?.images ?? [];
+    const others = product.colours
+      .filter((c) => c.name !== colour)
+      .flatMap((c) => c.images ?? []);
+    const all = [...chosen, ...others];
+    return all.length ? all : [];
+  }, [product, activeColour, colour]);
+
   const related = useMemo(() => {
     if (!product) return [];
-    const sameCategory = catalog.filter(
+    const same = catalog.filter(
       (p) => p.id !== product.id && p.category === product.category
     );
     const rest = catalog.filter(
       (p) => p.id !== product.id && p.category !== product.category
     );
-    return [...sameCategory, ...rest].slice(0, 4);
+    return [...same, ...rest].slice(0, 4);
   }, [product, catalog]);
+
+  /* A few frames from across the catalog for the editorial grid. */
+  const lookbook = useMemo(
+    () =>
+      catalog
+        .filter((p) => p.id !== product?.id)
+        .flatMap((p) => p.colours.flatMap((c) => c.images ?? []))
+        .slice(0, 6),
+    [catalog, product]
+  );
 
   if (!product) {
     return (
@@ -74,8 +133,6 @@ export default function Product() {
     );
   }
 
-  const activeColour = product.colours.find((c) => c.name === colour);
-  const shots = activeColour?.images ?? (product.img ? [product.img] : []);
   const wished = wishlist.includes(product.id);
   const onSale = !!product.compareAt && product.compareAt > product.price;
   const soldOut = product.stock === 0;
@@ -91,162 +148,165 @@ export default function Product() {
   };
 
   return (
-    <div className="page-inner">
-      <div className="breadcrumbs">
-        <Link to="/">Home</Link>
-        <span>/</span>
-        <Link to={`/shop/${product.category}`}>{product.category}</Link>
-        <span>/</span>
-        <span>{product.name}</span>
-      </div>
+    <div className="pdp">
+      {/* ================= three-column stage ================= */}
+      <div className="pdp-stage">
+        {/* ---- left: static product metadata ---- */}
+        <aside className="pdp-col pdp-left">
+          <div className="pdp-sticky">
+            <button className="pdp-back" onClick={() => navigate(-1)}>
+              &lt; Back
+            </button>
 
-      <div className="pdp-layout">
-        <motion.div
-          className="pdp-gallery"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="pdp-main-image">
-            {shots.length > 0 ? (
-              <ProductImage
-                src={shots[Math.min(shot, shots.length - 1)]}
-                alt={`${product.name} in ${colour}${
-                  shot === 1 ? " — back" : ""
-                }`}
-              />
-            ) : (
+            <h1 className="pdp-name">
+              {product.name}
+              {colour ? <span className="pdp-in-colour"> in {colour}</span> : null}
+            </h1>
+
+            <div className="pdp-fit">
+              <span>Fit</span>
+              <p>
+                Cut boxy and relaxed. Between sizes, take the smaller one — the
+                pattern already runs generous.
+              </p>
+            </div>
+
+            <p className="pdp-editorial">{product.details || product.desc}</p>
+
+            <div className="pdp-materials">
+              <span>Materials</span>
+              <ul>
+                {product.highlights.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pdp-meta-foot">
+              <span>{product.category}</span>
+              <span>{product.brand}</span>
+            </div>
+          </div>
+        </aside>
+
+        {/* ---- centre: the media reel ---- */}
+        <div className="pdp-col pdp-reel" ref={reelRef}>
+          {reel.length > 0 ? (
+            reel.map((src, i) => (
+              <motion.figure
+                key={src + i}
+                className="pdp-frame"
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-10%" }}
+                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <ProductImage
+                  src={src}
+                  alt={`${product.name} — view ${i + 1}`}
+                />
+              </motion.figure>
+            ))
+          ) : (
+            <figure className="pdp-frame">
               <GarmentSwatch
                 product={product}
                 colour={activeColour}
                 size="hero"
               />
-            )}
-          </div>
+            </figure>
+          )}
+        </div>
 
-          {/* One thumbnail per photo of the selected colourway. */}
-          {shots.length > 1 && (
-            <div className="pdp-thumbs">
-              {shots.map((src, i) => (
+        {/* ---- right: purchase panel ---- */}
+        <aside className="pdp-col pdp-right">
+          <div className="pdp-sticky">
+            <div className="pdp-price-row">
+              <span className="pdp-price-fig">{formatPrice(product.price)}</span>
+              {onSale && <s>{formatPrice(product.compareAt!)}</s>}
+            </div>
+            <div className="pdp-tax">Tax included. Shipping at checkout.</div>
+
+            <div className="stock-note">
+              <span
+                className={`stock-dot${soldOut ? " out" : lowStock ? " low" : ""}`}
+              />
+              {soldOut
+                ? "Sold out"
+                : lowStock
+                ? `Only ${product.stock} left`
+                : "In stock"}
+            </div>
+
+            {product.colours.length > 1 && (
+              <>
+                <div className="field-label">
+                  <span>Colour</span>
+                  <span style={{ opacity: 0.7 }}>{colour}</span>
+                </div>
+                <div className="pill-row">
+                  {product.colours.map((c) => (
+                    <button
+                      key={c.name}
+                      className={`swatch-btn${colour === c.name ? " active" : ""}`}
+                      onClick={() => setColour(c.name)}
+                      aria-pressed={colour === c.name}
+                    >
+                      <span
+                        className="swatch-chip"
+                        style={{ background: c.hex }}
+                        aria-hidden="true"
+                      />
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className="field-label">
+              <span>Size</span>
+              <Link to="/sizing" style={{ textDecoration: "underline" }}>
+                Size guide
+              </Link>
+            </div>
+            <div className="pill-row">
+              {product.sizes.map((sz) => (
                 <button
-                  key={src}
-                  className={`pdp-thumb${shot === i ? " active" : ""}`}
-                  onClick={() => setShot(i)}
-                  aria-label={i === 0 ? "Front view" : "Back view"}
-                  aria-pressed={shot === i}
+                  key={sz}
+                  className={`size-pill${size === sz ? " active" : ""}`}
+                  onClick={() => {
+                    setSize(sz);
+                    setSizeError(false);
+                  }}
+                  style={sizeError ? { borderColor: "#b3261e" } : undefined}
+                  aria-pressed={size === sz}
                 >
-                  <img src={src} alt="" />
+                  {sz}
                 </button>
               ))}
             </div>
-          )}
-        </motion.div>
 
-        <motion.div
-          className="pdp-info"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <div className="pdp-brand">{product.brand}</div>
-          <h1 className="pdp-title">{product.name}</h1>
-          <div className="pdp-price">
-            {formatPrice(product.price)}
-            {onSale && <s>{formatPrice(product.compareAt!)}</s>}
-          </div>
-          <div className="pdp-tax-note">
-            Tax included. Shipping calculated at checkout.
-          </div>
-
-          <p className="pdp-desc">{product.desc}</p>
-
-          <div className="stock-note">
-            <span
-              className={`stock-dot${
-                soldOut ? " out" : lowStock ? " low" : ""
-              }`}
-            />
-            {soldOut
-              ? "Sold out"
-              : lowStock
-              ? `Only ${product.stock} left`
-              : "In stock"}
-          </div>
-
-          <div className="field-label">
-            <span>Colour</span>
-            <span style={{ opacity: 0.7 }}>{colour}</span>
-          </div>
-          <div className="size-grid">
-            {product.colours.map((c) => (
+            <div className="pdp-qty">
               <button
-                key={c.name}
-                className={`swatch-btn${colour === c.name ? " active" : ""}`}
-                onClick={() => {
-                  setColour(c.name);
-                  setShot(0);
-                }}
-                aria-pressed={colour === c.name}
-                title={c.name}
+                className="qty-btn"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                aria-label="Decrease quantity"
               >
-                <span
-                  className="swatch-chip"
-                  style={{ background: c.hex }}
-                  aria-hidden="true"
-                />
-                {c.name}
+                −
               </button>
-            ))}
-          </div>
-
-          <div className="field-label">
-            <span>Size</span>
-            <Link to="/sizing" style={{ textDecoration: "underline" }}>
-              Size guide
-            </Link>
-          </div>
-          <div className="size-grid">
-            {product.sizes.map((s) => (
+              <span className="qty-val">{qty}</span>
               <button
-                key={s}
-                className={`size-btn${size === s ? " active" : ""}`}
-                onClick={() => {
-                  setSize(s);
-                  setSizeError(false);
-                }}
-                style={
-                  sizeError ? { borderColor: "#b3261e" } : undefined
-                }
+                className="qty-btn"
+                onClick={() => setQty((q) => Math.min(q + 1, 10))}
+                aria-label="Increase quantity"
               >
-                {s}
+                +
               </button>
-            ))}
-          </div>
+            </div>
 
-          <div className="field-label">
-            <span>Quantity</span>
-          </div>
-          <div className="qty-container">
             <button
-              className="qty-btn"
-              onClick={() => setQty((q) => Math.max(1, q - 1))}
-              aria-label="Decrease quantity"
-            >
-              −
-            </button>
-            <div className="qty-val">{qty}</div>
-            <button
-              className="qty-btn"
-              onClick={() => setQty((q) => Math.min(q + 1, 10))}
-              aria-label="Increase quantity"
-            >
-              +
-            </button>
-          </div>
-
-          <div className="cta-stack">
-            <button
-              className="btn-ghost"
+              className="btn-primary pdp-cta"
               disabled={soldOut}
               onClick={() => {
                 if (!requireSize()) return;
@@ -256,8 +316,9 @@ export default function Product() {
             >
               {soldOut ? "Sold out" : "Add to cart"}
             </button>
+
             <button
-              className="btn-primary"
+              className="btn-ghost"
               disabled={soldOut}
               onClick={() => {
                 if (!requireSize()) return;
@@ -266,7 +327,7 @@ export default function Product() {
                   productId: product.id,
                   name: product.name,
                   price: product.price,
-                  img: product.img,
+                  img: activeColour?.images?.[0] ?? product.img,
                   size,
                   colour,
                   quantity: qty,
@@ -277,92 +338,67 @@ export default function Product() {
             >
               Buy it now
             </button>
+
             <button
-              className="btn-ghost"
+              className="pdp-save"
               onClick={() => {
                 toggleWishlist(product.id);
                 toast(wished ? "Removed from wishlist" : "Saved to wishlist");
               }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 10,
-              }}
             >
-              <span
-                style={{
-                  width: 14,
-                  height: 14,
-                  display: "block",
-                  stroke: "currentColor",
-                }}
-              >
+              <span className="pdp-save-icon">
                 <HeartIcon />
               </span>
               {wished ? "Saved" : "Save for later"}
             </button>
-          </div>
 
-          <Accordion>
-            <AccordionItem title="Highlights" defaultOpen>
-              <ul>
-                {product.highlights.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ul>
-            </AccordionItem>
-            <AccordionItem title="Details">{product.details}</AccordionItem>
-            <AccordionItem title="Shipping &amp; Returns">
-              Free shipping on orders over GH₵1,500 within Ghana. International
-              delivery in 5–10 business days. Unworn pieces can be returned
-              within 14 days of delivery.
-            </AccordionItem>
-            <AccordionItem title="Care">
-              Cold wash inside out, hang dry, do not tumble. For hardware and
-              leather, wipe with a dry cloth and store away from direct sun.
-            </AccordionItem>
-          </Accordion>
-
-          <div className="share-row">
-            <button
-              className="share-btn"
-              onClick={() => {
-                navigator.clipboard?.writeText(window.location.href);
-                toast("Link copied");
-              }}
-            >
-              Share
-            </button>
-            <a
-              className="share-btn"
-              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-                product.name
-              )}&url=${encodeURIComponent(window.location.href)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Tweet
-            </a>
-            <a
-              className="share-btn"
-              href={`https://pinterest.com/pin/create/button/?url=${encodeURIComponent(
-                window.location.href
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Pin it
-            </a>
+            <Accordion>
+              <AccordionItem title="Details">{product.details}</AccordionItem>
+              <AccordionItem title="Care">
+                Cold wash inside out, hang dry, do not tumble. Wipe hardware and
+                leather with a dry cloth and store away from direct sun.
+              </AccordionItem>
+              <AccordionItem title="Shipping &amp; Returns">
+                Free shipping in Ghana over GH₵1,500. International delivery in
+                5–10 business days. Unworn pieces can be returned within 14 days.
+              </AccordionItem>
+            </Accordion>
           </div>
-        </motion.div>
+        </aside>
       </div>
 
-      <h2 className="section-heading">You may also like</h2>
-      <div className="product-grid">
-        {related.map((p, i) => (
-          <ProductCard key={p.id} product={p} index={i} />
-        ))}
+      {/* ================= below the stage ================= */}
+      <div className="page-inner pdp-below">
+        <h2 className="section-heading">You may like it</h2>
+        <div className="product-grid">
+          {related.map((p, i) => (
+            <ProductCard key={p.id} product={p} index={i} />
+          ))}
+        </div>
+
+        {lookbook.length > 0 && (
+          <>
+            <h2 className="section-heading">Lookbook</h2>
+            <div className="lookbook-grid">
+              {lookbook.map((src, i) => (
+                <motion.div
+                  key={src + i}
+                  className={`lookbook-tile${i % 5 === 0 ? " tall" : ""}`}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-8%" }}
+                  transition={{
+                    duration: 0.5,
+                    delay: Math.min(i * 0.04, 0.25),
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                >
+                  <ProductImage src={src} alt="" />
+                </motion.div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
