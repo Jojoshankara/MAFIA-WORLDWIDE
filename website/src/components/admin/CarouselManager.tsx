@@ -102,7 +102,7 @@ export default function CarouselManager() {
           Reset to catalog
         </button>
         <span className="toolbar-count">
-          {visibleCount} of {slides.length} showing · max 7 walk the runway
+          {visibleCount} of {slides.length} showing on the runway
         </span>
       </div>
 
@@ -128,9 +128,7 @@ export default function CarouselManager() {
             return (
               <li
                 key={slide.id}
-                className={`slide-row${slide.visible ? "" : " hidden-slide"}${
-                  i >= 7 ? " overflow-slide" : ""
-                }`}
+                className={`slide-row${slide.visible ? "" : " hidden-slide"}`}
               >
                 <div className="slide-head">
                   <div className="slide-order">
@@ -343,11 +341,11 @@ export default function CarouselManager() {
       )}
 
       <div className="admin-note">
-        Slides save as you type and appear on the runway immediately. Only the
-        first seven visible slides walk — anything below that is greyed out
-        here. New products join the carousel automatically. Deleting a product
-        removes its slide only if you never customised it; a slide you edited
-        is kept and simply unlinked.
+        Slides save as you type and appear on the runway immediately. Every
+        visible slide rides the loop, in the order listed here. New products
+        join the carousel automatically. Deleting a product removes its slide
+        only if you never customised it; a slide you edited is kept and simply
+        unlinked.
       </div>
     </motion.div>
   );

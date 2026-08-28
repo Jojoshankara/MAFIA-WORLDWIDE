@@ -30,8 +30,11 @@ const MAX_DEPTH = 150; // >>> EDIT: how much depth the row has.
 /** Travel speed in stage pixels per second. */
 const SPEED = 58;   // >>> EDIT: higher = faster.
 
-/** How many looks travel at once. */
-const MAX_LOOKS = 7; // >>> EDIT: how many looks appear at once.
+/**
+ * Cap on how many looks travel. Left generous so the whole catalog rides
+ * the loop; lower it if you ever want to feature only a handful.
+ */
+const MAX_LOOKS = 60; // >>> EDIT: max looks in the loop.
 
 /** Longest frame step we integrate, so a stalled tab cannot cause a jump. */
 const MAX_FRAME_MS = 48;
