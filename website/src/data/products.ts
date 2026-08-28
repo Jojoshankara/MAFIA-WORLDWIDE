@@ -45,7 +45,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "headwear",
     sizes: ONE_SIZE,
-    colours: [{ ...BROWN, images: ["/products/family-trucker-brown.jpg"] }, { ...BLACK, images: ["/products/family-trucker-black.jpg"] }],
+    colours: [{ ...BROWN, images: ["/products/family-trucker-brown.webp"] }, { ...BLACK, images: ["/products/family-trucker-black.webp"] }],
     silhouette: "cap",
     graphicText: "DON'T DISCUSS THE FAMILY BUSINESS",
     highlights: [
@@ -71,7 +71,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "headwear",
     sizes: ONE_SIZE,
-    colours: [{ ...BROWN, images: ["/products/crown-trucker-brown.jpg"] }],
+    colours: [{ ...BROWN, images: ["/products/crown-trucker-brown.webp"] }],
     silhouette: "cap",
     graphicText: "MAFIA",
     highlights: [
@@ -97,7 +97,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "headwear",
     sizes: ONE_SIZE,
-    colours: [{ ...PINK, images: ["/products/loyalty-trucker-pink.jpg"] }],
+    colours: [{ ...PINK, images: ["/products/loyalty-trucker-pink.webp"] }],
     silhouette: "cap",
     graphicText: "SPOIL ME WITH LOYALTY, I CAN FINANCE MYSELF",
     highlights: [
@@ -125,7 +125,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "apparel",
     sizes: APPAREL_SIZES,
-    colours: [{ ...BLACK, images: ["/products/mask-tee-black.jpg"] }, { ...WHITE, images: ["/products/mask-tee-white.jpg"] }],
+    colours: [{ ...BLACK, images: ["/products/mask-tee-black.webp"] }, { ...WHITE, images: ["/products/mask-tee-white.webp"] }],
     silhouette: "tee",
     graphicText: "MASK",
     highlights: [
@@ -202,7 +202,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "apparel",
     sizes: APPAREL_SIZES,
-    colours: [{ ...BLACK_YELLOW, images: ["/products/graffiti-tee-black.jpg"] }, { ...WHITE_BLUE, images: ["/products/graffiti-tee-white.jpg"] }],
+    colours: [{ ...BLACK_YELLOW, images: ["/products/graffiti-tee-black.webp"] }, { ...WHITE_BLUE, images: ["/products/graffiti-tee-white.webp"] }],
     silhouette: "tee",
     graphicText: "MAFIA",
     highlights: [
@@ -309,7 +309,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "apparel",
     sizes: APPAREL_SIZES,
-    colours: [{ ...BLUE, images: ["/products/hoodie-blue-front.jpg", "/products/hoodie-blue-back.jpg"] }, { ...WHITE, images: ["/products/hoodie-white-front.jpg", "/products/hoodie-white-back.jpg"] }, { ...PINK, images: ["/products/hoodie-pink-front.jpg", "/products/hoodie-pink-back.jpg"] }],
+    colours: [{ ...BLUE, images: ["/products/hoodie-blue-front.webp", "/products/hoodie-blue-back.webp"] }, { ...WHITE, images: ["/products/hoodie-white-front.webp", "/products/hoodie-white-back.webp"] }, { ...PINK, images: ["/products/hoodie-pink-front.webp", "/products/hoodie-pink-back.webp"] }],
     silhouette: "hoodie",
     graphicText: "MAFIA",
     highlights: [
@@ -335,7 +335,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "apparel",
     sizes: APPAREL_SIZES,
-    colours: [{ ...BLUE, images: ["/products/sweatpants-blue.jpg"] }, { ...WHITE, images: ["/products/sweatpants-white.jpg"] }, { ...PINK, images: ["/products/sweatpants-pink.jpg"] }],
+    colours: [{ ...BLUE, images: ["/products/sweatpants-blue.webp"] }, { ...WHITE, images: ["/products/sweatpants-white.webp"] }, { ...PINK, images: ["/products/sweatpants-pink.webp"] }],
     silhouette: "pants",
     graphicText: "MAFIA",
     highlights: [
@@ -388,7 +388,7 @@ export const SEED_PRODUCTS: Product[] = [
     img: null,
     category: "apparel",
     sizes: APPAREL_SIZES,
-    colours: [BLACK, { ...OLIVE, images: ["/products/members-work-shirt-olive.jpg"] }],
+    colours: [BLACK, { ...OLIVE, images: ["/products/members-work-shirt-olive.webp"] }],
     silhouette: "shirt",
     graphicText: "CROWN",
     highlights: [

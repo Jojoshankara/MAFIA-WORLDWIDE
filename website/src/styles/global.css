@@ -696,6 +696,8 @@ button {
   justify-content: center;
 }
 
+/* Product photos are transparent cutouts, so they sit directly on the
+   tile colour — no white plate behind them. */
 .product-card-media img {
   width: 72%;
   height: 72%;
@@ -704,7 +706,9 @@ button {
   transition: transform 0.6s var(--ease-out);
 }
 
-.product-card:hover .product-card-media img {
+.product-card:hover /* Product photos are transparent cutouts, so they sit directly on the
+   tile colour — no white plate behind them. */
+.product-card-media img {
   transform: scale(1.06);
 }
 

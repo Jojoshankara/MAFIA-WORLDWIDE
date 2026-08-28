@@ -368,7 +368,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 6,
+      version: 7,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -393,7 +393,9 @@ export const useStore = create<StoreState>()(
         // v5 -> v6: colourway photos moved from a single `img` to an
         // `images` array so front and back can both be shown. Same targeted
         // approach — only the catalog is stale.
-        if (version === 4 || version === 5) {
+        // v6 -> v7: product photos became transparent .webp cutouts, so the
+        // stored .jpg paths are dead. Catalog-only reseed again.
+        if (version >= 4 && version <= 6) {
           return {
             ...old,
             catalog: SEED_PRODUCTS,

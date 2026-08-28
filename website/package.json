@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "images": "node -e \"const fs=require('fs');const f=fs.readdirSync('public/products').filter(x=>x.endsWith('.jpg')).sort();fs.writeFileSync('src/data/productImages.ts','/**\\n * Every product photo available in `public/products/`.\\n * Regenerate after adding files:  npm run images\\n */\\nexport const PRODUCT_IMAGES: string[] = [\\n'+f.map(x=>'  \\\"/products/'+x+'\\\",').join('\\n')+'\\n];\\n\\n/** Group photos by the piece they belong to, for the admin picker. */\\nexport function groupImages(): Record<string, string[]> {\\n  const groups: Record<string, string[]> = {};\\n  for (const path of PRODUCT_IMAGES) {\\n    const base = path.split(\\\"/\\\").pop().replace(/\\\\.jpg$/, \\\"\\\");\\n    const key = base.replace(/-(front|back)$/, \\\"\\\");\\n    (groups[key] ??= []).push(path);\\n  }\\n  return groups;\\n}\\n')\""
+    "images": "node -e \"const fs=require('fs');const f=fs.readdirSync('public/products').filter(x=>x.endsWith('.webp')).sort();fs.writeFileSync('src/data/productImages.ts','export const PRODUCT_IMAGES: string[] = [\\n'+f.map(x=>'  \\\"/products/'+x+'\\\",').join('\\n')+'\\n];\\n')\""
   },
   "dependencies": {
     "framer-motion": "^13.1.0",
