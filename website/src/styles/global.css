@@ -3466,13 +3466,16 @@ button.colour-dot.active {
    the sidebars pin, then release naturally once the stage ends. No scroll
    listener needed, so it never fights the browser's own momentum. */
 .pdp-sticky {
-  /* Sticky is unnecessary now the stage is fixed to the viewport: each panel
-     simply fills its column, and scrolls internally if its own content is
-     taller than the stage. */
+  /* Each panel fills its column, and scrolls internally only if its own
+     content is taller than the stage.
+     Deliberately NOT overscroll-behavior: contain — `contain` blocks the
+     wheel from reaching the page even when the panel has nothing to scroll,
+     which left gestures over the sidebars doing nothing at all. Chaining is
+     what makes a gesture here move the page. */
   height: 100%;
   padding: 36px 28px 40px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   scrollbar-width: thin;
 }
 
