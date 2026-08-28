@@ -4,9 +4,9 @@ export type Category = "apparel" | "headwear" | "accessories" | "archive";
 export interface Colourway {
   /** Display name, e.g. "Black". */
   name: string;
-  /** Photo of the garment in this colour. Falls back to product.img,
-      then to a generated silhouette. */
-  img?: string;
+  /** Photos of this colourway, front first then back. Falls back to
+      product.img, then to a generated silhouette. */
+  images?: string[];
   /** Garment body colour. */
   hex: string;
   /** Print / graphic colour that sits on the body. */

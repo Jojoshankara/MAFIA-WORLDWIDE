@@ -24,6 +24,8 @@ export default function Product() {
 
   const [size, setSize] = useState<string>("");
   const [colour, setColour] = useState<string>("");
+  /** Which photo of the selected colourway is showing (0 = front). */
+  const [shot, setShot] = useState(0);
   const [qty, setQty] = useState(1);
   const [sizeError, setSizeError] = useState(false);
 
@@ -33,6 +35,7 @@ export default function Product() {
       document.title = `${product.name} — MAFIA WORLDWIDE`;
       setSize(product.sizes.length === 1 ? product.sizes[0] : "");
       setColour(product.colours[0]?.name ?? "");
+      setShot(0);
       setQty(1);
       setSizeError(false);
       markViewed(product.id);
@@ -70,6 +73,8 @@ export default function Product() {
     );
   }
 
+  const activeColour = product.colours.find((c) => c.name === colour);
+  const shots = activeColour?.images ?? (product.img ? [product.img] : []);
   const wished = wishlist.includes(product.id);
   const onSale = !!product.compareAt && product.compareAt > product.price;
   const soldOut = product.stock === 0;
@@ -102,25 +107,38 @@ export default function Product() {
           transition={{ duration: 0.5 }}
         >
           <div className="pdp-main-image">
-            <GarmentSwatch
-              product={product}
-              colour={product.colours.find((c) => c.name === colour)}
-              size="hero"
-            />
+            {shots.length > 0 ? (
+              <img
+                src={shots[Math.min(shot, shots.length - 1)]}
+                alt={`${product.name} in ${colour}${
+                  shot === 1 ? " — back" : ""
+                }`}
+              />
+            ) : (
+              <GarmentSwatch
+                product={product}
+                colour={activeColour}
+                size="hero"
+              />
+            )}
           </div>
-          <div className="pdp-thumbs">
-            {product.colours.map((c) => (
-              <button
-                key={c.name}
-                className={`pdp-thumb${colour === c.name ? " active" : ""}`}
-                onClick={() => setColour(c.name)}
-                aria-label={`View ${c.name}`}
-                aria-pressed={colour === c.name}
-              >
-                <GarmentSwatch product={product} colour={c} size="thumb" />
-              </button>
-            ))}
-          </div>
+
+          {/* One thumbnail per photo of the selected colourway. */}
+          {shots.length > 1 && (
+            <div className="pdp-thumbs">
+              {shots.map((src, i) => (
+                <button
+                  key={src}
+                  className={`pdp-thumb${shot === i ? " active" : ""}`}
+                  onClick={() => setShot(i)}
+                  aria-label={i === 0 ? "Front view" : "Back view"}
+                  aria-pressed={shot === i}
+                >
+                  <img src={src} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
         </motion.div>
 
         <motion.div
@@ -163,7 +181,10 @@ export default function Product() {
               <button
                 key={c.name}
                 className={`swatch-btn${colour === c.name ? " active" : ""}`}
-                onClick={() => setColour(c.name)}
+                onClick={() => {
+                  setColour(c.name);
+                  setShot(0);
+                }}
                 aria-pressed={colour === c.name}
                 title={c.name}
               >

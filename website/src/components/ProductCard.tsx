@@ -18,6 +18,7 @@ export default function ProductCard({
   const addToCart = useStore((s) => s.addToCart);
   const toast = useToast();
   const wished = wishlist.includes(product.id);
+  const backShot = product.colours[0]?.images?.[1];
   const onSale = !!product.compareAt && product.compareAt > product.price;
 
   return (
@@ -34,6 +35,11 @@ export default function ProductCard({
       <div className="product-card-media">
         <Link to={`/product/${product.slug}`} aria-label={product.name}>
           <GarmentSwatch product={product} size="card" />
+          {/* Most of these designs put the artwork on the back, so reveal it
+              on hover where a second photo exists. */}
+          {backShot && (
+            <img className="product-card-back" src={backShot} alt="" />
+          )}
         </Link>
 
         {product.isNew && !onSale && <span className="product-badge">New</span>}

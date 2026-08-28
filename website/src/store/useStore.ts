@@ -368,7 +368,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 5,
+      version: 6,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -390,7 +390,10 @@ export const useStore = create<StoreState>()(
         // catalog is stale. Reseed ONLY the catalog and keep everything the
         // owner has built — slides (with their uploaded media), branding,
         // orders and accounts all survive.
-        if (version === 4) {
+        // v5 -> v6: colourway photos moved from a single `img` to an
+        // `images` array so front and back can both be shown. Same targeted
+        // approach — only the catalog is stale.
+        if (version === 4 || version === 5) {
           return {
             ...old,
             catalog: SEED_PRODUCTS,

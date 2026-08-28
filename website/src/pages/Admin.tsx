@@ -8,6 +8,7 @@ import type { Category, Colourway, Product } from "../types";
 import CarouselManager from "../components/admin/CarouselManager";
 import BrandingEditor from "../components/admin/BrandingEditor";
 import BackupPanel from "../components/admin/BackupPanel";
+import ProductEditor from "../components/admin/ProductEditor";
 
 /** Named colourways the owner can pick by name when adding a piece. */
 const PALETTE: Record<string, Colourway> = {
@@ -87,6 +88,7 @@ export default function Admin() {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
 
   useEffect(() => {
@@ -479,12 +481,20 @@ export default function Admin() {
                             </button>
                           </div>
                         ) : (
-                          <button
-                            className="link-btn"
-                            onClick={() => setConfirmId(p.id)}
-                          >
-                            Remove
-                          </button>
+                          <div className="admin-confirm">
+                            <button
+                              className="link-btn"
+                              onClick={() => setEditingId(p.id)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="link-btn"
+                              onClick={() => setConfirmId(p.id)}
+                            >
+                              Remove
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -820,6 +830,22 @@ export default function Admin() {
           )}
         </motion.div>
       )}
+
+      {editingId && (() => {
+        const target = catalog.find((p) => p.id === editingId);
+        if (!target) return null;
+        return (
+          <ProductEditor
+            product={target}
+            onCancel={() => setEditingId(null)}
+            onSave={(patch) => {
+              updateProduct(patch.id, patch);
+              setEditingId(null);
+              toast(`${patch.name} saved`);
+            }}
+          />
+        );
+      })()}
 
       <div className="auth-note" style={{ marginTop: 40 }}>
         Everything here is stored in this browser's local storage. There is no
