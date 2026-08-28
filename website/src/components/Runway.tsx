@@ -5,51 +5,29 @@ import GarmentSwatch from "./GarmentSwatch";
 import { resolveSlide } from "../lib/slides";
 import { useToast } from "./Toast";
 
-/* Path keyframes lifted verbatim from the original runway. */
-const CX = [-96.5, -1.0, 108.5, 263, 460.5, 694, 1013, 1422.5, 1832];
-const BY = [506, 521, 554, 600, 662, 736, 831, 961, 1091];
-const SC = [
-  0.034167, 0.046667, 0.0675, 0.098333, 0.139167, 0.188333, 0.251667, 0.339167,
-  0.4572,
-];
-const NAT_W = 1200;
-const NAT_H = 2980;
-const PERIOD = 8;
-const SLOT_MS = 4000; // >>> EDIT: ms per step. Higher = slower walk.
+/* ============================================================
+   The looks travel in a straight line, all at the same size.
+   (This replaced a perspective catwalk: with model photography the
+   depth effect read well, but with product cutouts of differing
+   shapes it just looked scattered.)
+   ============================================================ */
 
-/** How many looks walk the runway at once. */
-const MAX_LOOKS = 7; // >>> EDIT: how many looks walk at once.
+/** Stage is 1440 x 900; every look occupies this box. */
+const ITEM_W = 360; // >>> EDIT: width of each look.
+const ITEM_H = 440; // >>> EDIT: height of each look.
+/** Clear space between looks. */
+const GAP = 90;     // >>> EDIT: space between looks.
+const STRIDE = ITEM_W + GAP;
+/** Vertical position of the row within the 900-tall stage. */
+const ROW_TOP = 210; // >>> EDIT: move the whole row up or down.
+/** Travel speed in stage pixels per second. */
+const SPEED = 58;   // >>> EDIT: higher = faster.
 
-/**
- * Gap between consecutive looks, in path units. The path spans PERIOD (8)
- * units, so this is roughly PERIOD / SPACING looks on screen at a time —
- * raise it to spread them further apart, lower it to pack them in.
- */
-const SPACING = 1.7; // >>> EDIT: gap between looks. Higher = more spread out.
+/** How many looks travel at once. */
+const MAX_LOOKS = 7; // >>> EDIT: how many looks appear at once.
 
 /** Longest frame step we integrate, so a stalled tab cannot cause a jump. */
 const MAX_FRAME_MS = 48;
-
-/**
- * Catmull-Rom through the keyframes. Linear interpolation changes velocity
- * abruptly at every keyframe, which reads as a stutter as a look walks
- * forward; a spline keeps speed and scale continuous across the whole path.
- */
-function spline(points: number[], i: number, f: number) {
-  const p0 = points[Math.max(i - 1, 0)];
-  const p1 = points[i];
-  const p2 = points[Math.min(i + 1, points.length - 1)];
-  const p3 = points[Math.min(i + 2, points.length - 1)];
-  const t2 = f * f;
-  const t3 = t2 * f;
-  return (
-    0.5 *
-    (2 * p1 +
-      (-p0 + p2) * f +
-      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
-      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
-  );
-}
 
 export default function Runway() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -81,27 +59,14 @@ export default function Runway() {
         .map((sl) => resolveSlide(sl, catalog)),
     [slides, catalog]
   );
-  /* Looks sit a fixed SPACING apart and the cycle runs longer than the visible
-     path, so there is always clear air between them. Anything past PERIOD is
-     parked off-stage right by the clamp in place(). */
-  const cycleRef = useRef(PERIOD + SPACING);
-  cycleRef.current = Math.max(items.length * SPACING, PERIOD + SPACING);
 
-  /* --- placement --- */
-  const place = useCallback((el: HTMLElement, q: number) => {
-    let i = Math.floor(q);
-    let f = q - i;
-    if (i >= 8) {
-      i = 7;
-      f = 1;
-    }
-    const s = spline(SC, i, f);
-    const cx = spline(CX, i, f);
-    const by = spline(BY, i, f);
-    const x = cx - (NAT_W * s) / 2;
-    const y = by - NAT_H * s;
-    el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
-    el.style.zIndex = String(Math.round(s * 10000));
+  /* --- placement: one straight row, constant size --- */
+  const place = useCallback((el: HTMLElement, i: number, prog: number, count: number) => {
+    const total = count * STRIDE;
+    // Shift the wrap point fully off the left edge so the jump back to the
+    // right is never visible.
+    let x = ((i * STRIDE - prog) % total + total) % total - ITEM_W;
+    el.style.transform = `translate3d(${x}px,${ROW_TOP}px,0)`;
   }, []);
 
   const positionDetail = useCallback((idx: number, animate: boolean) => {
@@ -116,12 +81,12 @@ export default function Runway() {
     const cs = coverScaleRef.current;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let s = (vh * 0.9) / (NAT_H * cs);
-    const maxBoxW = vw - 2 * (vw < 760 ? 40 : 300);
-    if (NAT_W * s * cs > maxBoxW) s = maxBoxW / (NAT_W * cs);
+    let s = (vh * 0.78) / (ITEM_H * cs);
+    const maxBoxW = vw - 2 * (vw < 760 ? 30 : 300);
+    if (ITEM_W * s * cs > maxBoxW) s = maxBoxW / (ITEM_W * cs);
     const mcy = 900 - vh / (2 * cs);
-    const x = 720 - (NAT_W * s) / 2;
-    const y = mcy - (NAT_H * s) / 2;
+    const x = 720 - (ITEM_W * s) / 2;
+    const y = mcy - (ITEM_H * s) / 2;
     el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
     el.style.zIndex = "200000";
   }, []);
@@ -151,13 +116,14 @@ export default function Runway() {
       if (lastTimeRef.current === null) lastTimeRef.current = now;
       const dt = Math.min(now - lastTimeRef.current, MAX_FRAME_MS);
       lastTimeRef.current = now;
-      if (!pausedRef.current) {
-        const cycle = cycleRef.current;
-        progRef.current = (progRef.current + dt / SLOT_MS) % cycle;
-        for (let i = 0; i < modelRefs.current.length; i++) {
+      const count = modelRefs.current.length;
+      if (!pausedRef.current && count > 0) {
+        const total = count * STRIDE;
+        progRef.current = (progRef.current + (dt / 1000) * SPEED) % total;
+        for (let i = 0; i < count; i++) {
           if (i === openIndexRef.current) continue;
           const el = modelRefs.current[i];
-          if (el) place(el, (i * SPACING + progRef.current) % cycle);
+          if (el) place(el, i, progRef.current, count);
         }
       }
       raf = requestAnimationFrame(frame);
@@ -195,7 +161,7 @@ export default function Runway() {
     });
     if (el) {
       el.classList.add("detail");
-      place(el, (idx * SPACING + progRef.current) % cycleRef.current);
+      place(el, idx, progRef.current, items.length);
       setTimeout(() => el.classList.remove("detail"), 650);
     }
     openIndexRef.current = null;
