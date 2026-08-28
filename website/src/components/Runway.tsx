@@ -13,13 +13,20 @@ import { useToast } from "./Toast";
    ============================================================ */
 
 /** Stage is 1440 x 900; every look occupies this box. */
-const ITEM_W = 360; // >>> EDIT: width of each look.
-const ITEM_H = 440; // >>> EDIT: height of each look.
+const ITEM_W = 460; // >>> EDIT: width of each look.
+const ITEM_H = 560; // >>> EDIT: height of each look.
 /** Clear space between looks. */
-const GAP = 90;     // >>> EDIT: space between looks.
+const GAP = 70;     // >>> EDIT: space between looks.
 const STRIDE = ITEM_W + GAP;
 /** Vertical position of the row within the 900-tall stage. */
-const ROW_TOP = 210; // >>> EDIT: move the whole row up or down.
+const ROW_TOP = 150; // >>> EDIT: move the whole row up or down.
+
+/** Horizontal centre of the stage — the point looks turn to face. */
+const STAGE_MID = 720;
+/** Degrees a look turns at the edge of the stage. 0 disables the 3D effect. */
+const MAX_TURN = 16;  // >>> EDIT: strength of the 3D turn.
+/** How far the edges recede, in pixels. */
+const MAX_DEPTH = 150; // >>> EDIT: how much depth the row has.
 /** Travel speed in stage pixels per second. */
 const SPEED = 58;   // >>> EDIT: higher = faster.
 
@@ -61,13 +68,35 @@ export default function Runway() {
   );
 
   /* --- placement: one straight row, constant size --- */
-  const place = useCallback((el: HTMLElement, i: number, prog: number, count: number) => {
-    const total = count * STRIDE;
-    // Shift the wrap point fully off the left edge so the jump back to the
-    // right is never visible.
-    let x = ((i * STRIDE - prog) % total + total) % total - ITEM_W;
-    el.style.transform = `translate3d(${x}px,${ROW_TOP}px,0)`;
-  }, []);
+  const place = useCallback(
+    (el: HTMLElement, i: number, prog: number, count: number) => {
+      const total = count * STRIDE;
+      // Shift the wrap point fully off the left edge so the jump back to the
+      // right is never visible.
+      const x = ((i * STRIDE - prog) % total + total) % total - ITEM_W;
+
+      // Every look is the same size; depth comes from turning each one to
+      // face the centre and pushing the edges away from the viewer.
+      const centre = x + ITEM_W / 2;
+      // Clamped to +/-1 so looks that are off-stage do not pile up at an
+      // extreme angle. The turn stays gentle on purpose: a steep rotation
+      // foreshortens the garment and it stops reading as a consistent size.
+      const t = Math.max(-1, Math.min(1, (centre - STAGE_MID) / STAGE_MID));
+      const turn = -t * MAX_TURN;
+      const depth = -Math.abs(t) * MAX_DEPTH;
+
+      el.style.transform =
+        `translate3d(${x}px,${ROW_TOP}px,${depth}px) rotateY(${turn}deg)`;
+      // Nearer looks sit in front of the ones behind them.
+      el.style.zIndex = String(1000 - Math.round(Math.abs(t) * 100));
+      // Shadow must be restated here: an inline filter replaces the one in
+      // CSS rather than adding to it.
+      el.style.filter =
+        `drop-shadow(0 26px 34px rgba(0,0,0,0.42)) ` +
+        `brightness(${(1 - Math.abs(t) * 0.1).toFixed(3)})`;
+    },
+    []
+  );
 
   const positionDetail = useCallback((idx: number, animate: boolean) => {
     const el = modelRefs.current[idx];
@@ -87,8 +116,10 @@ export default function Runway() {
     const mcy = 900 - vh / (2 * cs);
     const x = 720 - (ITEM_W * s) / 2;
     const y = mcy - (ITEM_H * s) / 2;
-    el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
+    el.style.transform =
+      `translate3d(${x}px,${y}px,0) rotateY(0deg) scale(${s})`;
     el.style.zIndex = "200000";
+    el.style.filter = "drop-shadow(0 30px 46px rgba(0,0,0,0.5))";
   }, []);
 
   /* --- stage scaling (cover) --- */
