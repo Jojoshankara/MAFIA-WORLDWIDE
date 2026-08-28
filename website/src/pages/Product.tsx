@@ -8,6 +8,7 @@ import { Accordion, AccordionItem } from "../components/Accordion";
 import ProductCard from "../components/ProductCard";
 import { HeartIcon } from "../components/Icons";
 import GarmentSwatch from "../components/GarmentSwatch";
+import ProductImage from "../components/ProductImage";
 
 export default function Product() {
   const { slug = "" } = useParams();
@@ -108,7 +109,7 @@ export default function Product() {
         >
           <div className="pdp-main-image">
             {shots.length > 0 ? (
-              <img
+              <ProductImage
                 src={shots[Math.min(shot, shots.length - 1)]}
                 alt={`${product.name} in ${colour}${
                   shot === 1 ? " — back" : ""

@@ -350,11 +350,14 @@ export default function Admin() {
                       <td>
                         <div className="admin-piece">
                           <div className="admin-thumb">
-                            {p.img ? (
-                              <img src={p.img} alt="" />
-                            ) : (
-                              <span>{p.name.charAt(0)}</span>
-                            )}
+                            {(() => {
+                              const shot = p.colours[0]?.images?.[0] ?? p.img;
+                              return shot ? (
+                                <img src={shot} alt="" />
+                              ) : (
+                                <span>{p.name.charAt(0)}</span>
+                              );
+                            })()}
                           </div>
                           <div>
                             <Link

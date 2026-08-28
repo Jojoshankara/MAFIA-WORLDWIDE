@@ -3316,6 +3316,98 @@ button.colour-dot.active {
 }
 
 /* ==========================================
+   23. IMAGE SIZE & POSITION TUNING
+   ========================================== */
+.tune-block {
+  border: 1px solid var(--hairline);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.tune-row {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.tune-stage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: var(--fill-color);
+  overflow: hidden;
+}
+
+.tune-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* dashed crosshair marking the true centre */
+.tune-guide-v,
+.tune-guide-h {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.tune-guide-v {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--text-color);
+}
+
+.tune-guide-h {
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--text-color);
+}
+
+.tune-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tune-sliders label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.tune-sliders label b {
+  font-weight: 800;
+  opacity: 1;
+}
+
+.tune-sliders input[type="range"] {
+  width: 100%;
+  accent-color: var(--text-color);
+  cursor: pointer;
+}
+
+.link-btn.on {
+  opacity: 1;
+  font-weight: 800;
+  text-decoration-thickness: 2px;
+}
+
+@media (max-width: 700px) {
+  .tune-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================
    16. TOASTS
    ========================================== */
 .toast-stack {

@@ -5,6 +5,7 @@ import { formatPrice, useStore } from "../store/useStore";
 import { useToast } from "./Toast";
 import { HeartIcon } from "./Icons";
 import GarmentSwatch, { ColourDots } from "./GarmentSwatch";
+import ProductImage from "./ProductImage";
 
 export default function ProductCard({
   product,
@@ -38,7 +39,7 @@ export default function ProductCard({
           {/* Most of these designs put the artwork on the back, so reveal it
               on hover where a second photo exists. */}
           {backShot && (
-            <img className="product-card-back" src={backShot} alt="" />
+            <ProductImage className="product-card-back" src={backShot} />
           )}
         </Link>
 

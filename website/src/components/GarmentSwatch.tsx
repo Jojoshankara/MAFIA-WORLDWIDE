@@ -1,5 +1,6 @@
 import type { Colourway, Product } from "../types";
 import GarmentShape, { type ShapeName } from "./GarmentShape";
+import ProductImage from "./ProductImage";
 
 /** Fall back to a sensible silhouette when a piece does not declare one. */
 function shapeFor(product: Product): ShapeName {
@@ -35,7 +36,7 @@ export default function GarmentSwatch({
   // and only fall back to the drawn silhouette when neither exists.
   const photo = way?.images?.[0] ?? product.img;
   if (photo) {
-    return <img src={photo} alt={`${product.name} in ${way.name}`} />;
+    return <ProductImage src={photo} alt={`${product.name} in ${way.name}`} />;
   }
 
   const label = product.graphicText ?? product.name;

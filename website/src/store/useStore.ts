@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
   Account,
+  ImageAdjust,
   CartLine,
   Order,
   Product,
@@ -44,6 +45,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   footerBlurb:
     "Built in Accra. Worn worldwide. Small runs, heavy fabrics, no restocks.",
   newsletterNote: "Join the waitlist for early access to every drop.",
+  imageAdjust: {},
 };
 
 // >>> EDIT: tax rate — 0.18 means 18%.
@@ -84,6 +86,8 @@ interface StoreState {
   /* ---- site copy & assets ---- */
   settings: SiteSettings;
   updateSettings: (patch: Partial<SiteSettings>) => void;
+  /** Set (or clear, with null) the size/position tweak for one image. */
+  setImageAdjust: (path: string, adjust: ImageAdjust | null) => void;
   resetSettings: () => void;
 
   /* ---- cart ---- */
@@ -221,6 +225,13 @@ export const useStore = create<StoreState>()(
       settings: DEFAULT_SETTINGS,
       updateSettings: (patch) =>
         set((s) => ({ settings: { ...s.settings, ...patch } })),
+      setImageAdjust: (path, adjust) =>
+        set((s) => {
+          const next = { ...(s.settings.imageAdjust ?? {}) };
+          if (adjust === null) delete next[path];
+          else next[path] = adjust;
+          return { settings: { ...s.settings, imageAdjust: next } };
+        }),
       resetSettings: () => set({ settings: DEFAULT_SETTINGS }),
 
       /* ---------- cart ---------- */
@@ -368,7 +379,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 7,
+      version: 9,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -395,10 +406,16 @@ export const useStore = create<StoreState>()(
         // approach — only the catalog is stale.
         // v6 -> v7: product photos became transparent .webp cutouts, so the
         // stored .jpg paths are dead. Catalog-only reseed again.
-        if (version >= 4 && version <= 6) {
+        // v7 -> v8: settings gained imageAdjust. Merging DEFAULT_SETTINGS in
+        // restoreBackup/migrate covers it, but the catalog also moved to
+        // square-canvas photos, so reseed it once more.
+        if (version >= 4 && version <= 8) {
           return {
             ...old,
             catalog: SEED_PRODUCTS,
+            // Merge over defaults so settings added since the stored version
+            // exist rather than being undefined.
+            settings: { ...DEFAULT_SETTINGS, ...(old.settings ?? {}) },
             cart: [],
             wishlist: [],
             recentlyViewed: [],

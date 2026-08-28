@@ -5,8 +5,15 @@ import { PRODUCT_IMAGES } from "../../data/productImages";
 import { formatPrice } from "../../store/useStore";
 import ProductCard from "../ProductCard";
 import GarmentSwatch from "../GarmentSwatch";
+import ProductImage, { NO_ADJUST } from "../ProductImage";
+import { useStore } from "../../store/useStore";
+import type { ImageAdjust } from "../../types";
 
 const CATEGORIES = ["apparel", "headwear", "accessories", "archive"] as const;
+
+function shotsFor(p: Product, i: number): string[] {
+  return p.colours[i]?.images ?? [];
+}
 
 /**
  * Full product editor working on a DRAFT copy. Nothing reaches the live
@@ -25,11 +32,21 @@ export default function ProductEditor({
   const [draft, setDraft] = useState<Product>(() => structuredClone(product));
   const [activeColour, setActiveColour] = useState(0);
   const [picking, setPicking] = useState<null | 0 | 1>(null);
+  /** Which photo the size/position sliders are pointed at. */
+  const [tuning, setTuning] = useState<0 | 1>(0);
+  const savedAdjust = useStore((s) => s.settings.imageAdjust);
+  const setImageAdjust = useStore((s) => s.setImageAdjust);
+  /** Draft tweaks, keyed by image path — committed on Save with the product. */
+  const [adjust, setAdjust] = useState<Record<string, ImageAdjust>>(
+    () => structuredClone(savedAdjust ?? {})
+  );
   const [error, setError] = useState<string | null>(null);
 
   const dirty = useMemo(
-    () => JSON.stringify(draft) !== JSON.stringify(product),
-    [draft, product]
+    () =>
+      JSON.stringify(draft) !== JSON.stringify(product) ||
+      JSON.stringify(adjust) !== JSON.stringify(savedAdjust ?? {}),
+    [draft, product, adjust, savedAdjust]
   );
 
   /* Warn before losing unsaved work on a browser/tab close. */
@@ -85,7 +102,23 @@ export default function ProductEditor({
     if (draft.sizes.length === 0) return setError("List at least one size.");
     if (draft.colours.some((c) => !c.name.trim()))
       return setError("Every colourway needs a name.");
+    // Commit the photo tweaks alongside the product itself.
+    for (const [path, a] of Object.entries(adjust)) {
+      const isDefault = a.scale === 1 && a.x === 0 && a.y === 0;
+      setImageAdjust(path, isDefault ? null : a);
+    }
+    for (const path of Object.keys(savedAdjust ?? {})) {
+      if (!(path in adjust)) setImageAdjust(path, null);
+    }
     onSave(draft);
+  };
+
+  /** Current tweak for the photo being tuned. */
+  const tunedPath = shotsFor(draft, activeColour)[tuning];
+  const tuned = (tunedPath && adjust[tunedPath]) || NO_ADJUST;
+  const setTuned = (patch: Partial<ImageAdjust>) => {
+    if (!tunedPath) return;
+    setAdjust((m) => ({ ...m, [tunedPath]: { ...tuned, ...patch } }));
   };
 
   const colour = draft.colours[activeColour];
@@ -331,6 +364,90 @@ export default function ProductEditor({
                   ))}
                 </div>
 
+                {/* ---- size & position ---- */}
+                {shots.length > 0 && (
+                  <div className="tune-block">
+                    <div className="field-label">
+                      <span>Size &amp; position</span>
+                      <span>
+                        {shots.length > 1 && (
+                          <>
+                            <button
+                              className={`link-btn${tuning === 0 ? " on" : ""}`}
+                              onClick={() => setTuning(0)}
+                            >
+                              Front
+                            </button>
+                            {" / "}
+                            <button
+                              className={`link-btn${tuning === 1 ? " on" : ""}`}
+                              onClick={() => setTuning(1)}
+                            >
+                              Back
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="tune-row">
+                      <div className="tune-stage">
+                        {tunedPath && (
+                          <ProductImage src={tunedPath} adjust={tuned} />
+                        )}
+                        <span className="tune-guide-v" />
+                        <span className="tune-guide-h" />
+                      </div>
+
+                      <div className="tune-sliders">
+                        <label>
+                          Size <b>{Math.round(tuned.scale * 100)}%</b>
+                          <input
+                            type="range" min={0.5} max={2} step={0.01}
+                            value={tuned.scale}
+                            onChange={(e) =>
+                              setTuned({ scale: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Left / right <b>{tuned.x}%</b>
+                          <input
+                            type="range" min={-40} max={40} step={1}
+                            value={tuned.x}
+                            onChange={(e) => setTuned({ x: Number(e.target.value) })}
+                          />
+                        </label>
+                        <label>
+                          Up / down <b>{tuned.y}%</b>
+                          <input
+                            type="range" min={-40} max={40} step={1}
+                            value={tuned.y}
+                            onChange={(e) => setTuned({ y: Number(e.target.value) })}
+                          />
+                        </label>
+                        <button
+                          className="link-btn"
+                          onClick={() =>
+                            tunedPath &&
+                            setAdjust((m) => {
+                              const n = { ...m };
+                              delete n[tunedPath];
+                              return n;
+                            })
+                          }
+                        >
+                          Reset to centre
+                        </button>
+                        <div className="field-help">
+                          The dashed lines mark the exact centre. Applies
+                          everywhere this photo is shown.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {picking !== null && (
                   <div className="image-picker">
                     <div className="picker-head">
@@ -385,7 +502,7 @@ export default function ProductEditor({
             <div className="preview-pdp">
               <div className="preview-hero">
                 {shots[0] ? (
-                  <img src={shots[0]} alt="" />
+                  <ProductImage src={shots[0]} adjust={adjust[shots[0]]} />
                 ) : (
                   <GarmentSwatch product={draft} colour={colour} size="hero" />
                 )}

@@ -120,6 +120,16 @@ export interface Slide {
 
 /* ---------------- Editable site copy & assets ---------------- */
 
+/** Per-image size and position tweak, applied wherever that photo renders. */
+export interface ImageAdjust {
+  /** 1 = fit as-is. 1.2 = 20% larger. */
+  scale: number;
+  /** Horizontal nudge, percent of the frame. */
+  x: number;
+  /** Vertical nudge, percent of the frame. */
+  y: number;
+}
+
 export interface SiteSettings {
   /** Data URL overriding the packaged logo. */
   logo: string | null;
@@ -135,4 +145,6 @@ export interface SiteSettings {
   journalSubtitle: string;
   footerBlurb: string;
   newsletterNote: string;
+  /** Keyed by image path, e.g. "/products/mask-tee-black.webp". */
+  imageAdjust: Record<string, ImageAdjust>;
 }
