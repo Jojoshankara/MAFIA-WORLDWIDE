@@ -8,6 +8,7 @@ import type { Category, Colourway, Product } from "../types";
 import CarouselManager from "../components/admin/CarouselManager";
 import BrandingEditor from "../components/admin/BrandingEditor";
 import BackupPanel from "../components/admin/BackupPanel";
+import HeroEditor from "../components/admin/HeroEditor";
 import ProductEditor from "../components/admin/ProductEditor";
 
 /** Named colourways the owner can pick by name when adding a piece. */
@@ -67,13 +68,22 @@ const emptyDraft = {
 };
 
 type Draft = typeof emptyDraft;
-type Tab = "inventory" | "add" | "carousel" | "branding" | "orders" | "backup";
+type Tab =
+  | "inventory"
+  | "add"
+  | "hero"
+  | "carousel"
+  | "branding"
+  | "orders"
+  | "backup";
 
 export default function Admin() {
   const session = useStore((s) => s.session);
   const catalog = useStore((s) => s.catalog);
   const orders = useStore((s) => s.orders);
   const slides = useStore((s) => s.slides);
+  /* Marks the Hero tab when there are unpublished changes waiting. */
+  const heroDraftPending = useStore((s) => s.settings.heroDraft !== null);
   const addProduct = useStore((s) => s.addProduct);
   const updateProduct = useStore((s) => s.updateProduct);
   const removeProduct = useStore((s) => s.removeProduct);
@@ -264,6 +274,12 @@ export default function Admin() {
           onClick={() => setTab("add")}
         >
           Add item
+        </button>
+        <button
+          className={`chip${tab === "hero" ? " active" : ""}`}
+          onClick={() => setTab("hero")}
+        >
+          Hero{heroDraftPending ? " •" : ""}
         </button>
         <button
           className={`chip${tab === "carousel" ? " active" : ""}`}
@@ -753,6 +769,7 @@ export default function Admin() {
       )}
 
       {/* ---------------- CAROUSEL ---------------- */}
+      {tab === "hero" && <HeroEditor />}
       {tab === "carousel" && <CarouselManager />}
 
       {/* ---------------- BRANDING ---------------- */}

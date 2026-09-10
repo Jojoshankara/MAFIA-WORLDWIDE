@@ -2,6 +2,9 @@
    Slide carousel — pure CSS transitions, no animation library.
    Inherits the site's existing theme tokens so it matches both
    light and dark without extra work.
+
+   Sizes come from the owner panel as custom properties set on
+   .carousel:  --car-gap  --car-item-max  --car-item-h  --car-transition
    ========================================================== */
 
 .carousel {
@@ -20,47 +23,79 @@
   position: relative;
   overflow: hidden;
   background: var(--fill-color);
+  padding: 26px 24px;
 }
 
 .carousel-track {
   display: flex;
+  gap: var(--car-gap, 24px);
   /* The one moving part: a transform transition, GPU-composited. */
-  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--car-transition, 650ms)
+    cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
 }
 
 .carousel-slide {
-  flex: 0 0 100%;
-  min-width: 100%;
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  align-items: center;
-  gap: 40px;
-  padding: 40px;
+  /* flex-basis and max-width are set inline from the owner's settings. */
+  flex-grow: 0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .carousel-media {
-  display: block;
+  position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  border: none;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
+  height: var(--car-item-h, 420px);
   overflow: hidden;
+  background: var(--fill-color);
 }
 
-.carousel-media img,
-.carousel-media video {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+/* When the owner sets an aspect ratio, that wins over the fixed height. */
+.carousel-media[style*="aspect-ratio"] {
+  height: auto;
 }
 
-.carousel-media:hover img,
-.carousel-media:hover video {
-  transform: scale(1.04);
+/* ---- the "View" affordance ----
+   A strip rather than a full-surface button, so an interactive 3D model
+   underneath still receives its own drag and pinch events. */
+.carousel-open {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  border: none;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.55),
+    rgba(0, 0, 0, 0)
+  );
+  color: #fff;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+
+.carousel-media:hover .carousel-open,
+.carousel-open:focus-visible {
+  opacity: 1;
+}
+
+.carousel-open:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
 }
 
 .carousel-fallback {
@@ -69,7 +104,7 @@
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 36px;
+  font-size: 28px;
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: -1px;
@@ -81,40 +116,38 @@
 
 .carousel-copy {
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
 }
 
 .carousel-headline {
-  font-size: 30px;
+  font-size: 15px;
   font-weight: 900;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.2px;
   text-transform: uppercase;
-  line-height: 1.05;
-  margin: 0 0 14px;
-}
-
-.carousel-desc {
-  font-size: 13px;
-  line-height: 1.7;
-  opacity: 0.8;
-  margin: 0 0 16px;
-  max-width: 44ch;
+  line-height: 1.15;
+  margin: 0;
+  /* Long product names wrap rather than being clipped. */
+  overflow-wrap: anywhere;
 }
 
 .carousel-price {
   font-family: var(--font-serif);
-  font-size: 26px;
+  font-size: 20px;
   letter-spacing: -0.5px;
-  margin: 0 0 20px;
+  margin: 0;
 }
 
 .carousel-cta {
-  height: 46px;
-  padding: 0 28px;
+  height: 40px;
+  padding: 0 22px;
   background: var(--btn-bg);
   color: var(--btn-text);
   border: none;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.2px;
   text-transform: uppercase;
@@ -126,13 +159,25 @@
   transform: scale(1.03);
 }
 
-/* ---- arrows ---- */
+.carousel-cta:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 2px;
+}
+
+/* ---- arrows ----
+   Below the track rather than over it, so they can never sit on top of an
+   item or block a 3D model's drag area. */
+.carousel-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 18px;
+}
+
 .carousel-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   border: 1px solid var(--pill-border);
   background: var(--bg-color);
@@ -143,29 +188,42 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s ease, background 0.2s ease;
-  z-index: 2;
+  transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
 }
 
-.carousel-arrow:hover {
-  transform: translateY(-50%) scale(1.08);
+.carousel-arrow:hover:not(:disabled) {
+  transform: scale(1.08);
   background: var(--hover-wash);
 }
 
-.carousel-arrow.prev {
-  left: 16px;
+.carousel-arrow:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 3px;
 }
 
-.carousel-arrow.next {
-  right: 16px;
+/* End of the line, with looping off. Dimmed and genuinely inert. */
+.carousel-arrow:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.carousel-position {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  opacity: 0.6;
+  min-width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- dots ---- */
 .carousel-dots {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .carousel-dot {
@@ -183,37 +241,53 @@
   transform: scale(1.25);
 }
 
+.carousel-dot:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 3px;
+}
+
 .carousel-dot.active {
   background: var(--text-color);
   width: 26px;
   border-radius: 20px;
 }
 
-/* ---- responsive ---- */
-@media (max-width: 860px) {
-  .carousel-slide {
-    grid-template-columns: 1fr;
-    gap: 22px;
-    padding: 24px 20px 28px;
+/* ---- responsive ----
+   The item count per breakpoint is chosen in Carousel.tsx from the owner's
+   settings; these rules only adjust the chrome around the track. */
+@media (max-width: 1024px) {
+  .carousel-viewport {
+    padding: 20px 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .carousel-viewport {
+    padding: 16px 14px;
   }
   .carousel-headline {
-    font-size: 22px;
+    font-size: 13px;
   }
   .carousel-arrow {
-    width: 36px;
-    height: 36px;
-    font-size: 20px;
+    /* Still a comfortable tap target on a phone. */
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
   }
-  .carousel-arrow.prev {
-    left: 8px;
+  .carousel-nav {
+    gap: 14px;
   }
-  .carousel-arrow.next {
-    right: 8px;
+  /* Touch devices have no hover, so the affordance is always visible. */
+  .carousel-open {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .carousel-track {
+    transition: none;
+  }
+  .carousel-open {
     transition: none;
   }
 }

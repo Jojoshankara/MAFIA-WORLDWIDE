@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { formatPrice, useStore } from "../store/useStore";
 import GarmentSwatch from "./GarmentSwatch";
 import { resolveSlide } from "../lib/slides";
+import { slideMedia } from "../lib/media";
+import { safeCarousel } from "../config/hero";
+import MediaFrame from "./media/MediaFrame";
 import { useToast } from "./Toast";
 
 /* ============================================================
@@ -12,12 +15,10 @@ import { useToast } from "./Toast";
    shapes it just looked scattered.)
    ============================================================ */
 
-/** Stage is 1440 x 900; every look occupies this box. */
-const ITEM_W = 460; // >>> EDIT: width of each look.
-const ITEM_H = 560; // >>> EDIT: height of each look.
-/** Clear space between looks. */
-const GAP = 70;     // >>> EDIT: space between looks.
-const STRIDE = ITEM_W + GAP;
+/* Item size, spacing, speed and direction now come from the owner panel
+   (Admin -> Carousel -> Settings). These remain fixed because they describe
+   the stage itself rather than the items on it. */
+
 /** Vertical position of the row within the 900-tall stage. */
 const ROW_TOP = 150; // >>> EDIT: move the whole row up or down.
 
@@ -27,8 +28,6 @@ const STAGE_MID = 720;
 const MAX_TURN = 16;  // >>> EDIT: strength of the 3D turn.
 /** How far the edges recede, in pixels. */
 const MAX_DEPTH = 150; // >>> EDIT: how much depth the row has.
-/** Travel speed in stage pixels per second. */
-const SPEED = 58;   // >>> EDIT: higher = faster.
 
 /**
  * Cap on how many looks travel. Left generous so the whole catalog rides
@@ -50,6 +49,7 @@ export default function Runway() {
 
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const navigate = useNavigate();
   const catalog = useStore((s) => s.catalog);
@@ -57,6 +57,29 @@ export default function Runway() {
   const settings = useStore((s) => s.settings);
   const addToCart = useStore((s) => s.addToCart);
   const toast = useToast();
+
+  /* Size, spacing, speed, direction and autoplay are owner-controlled. */
+  const cfg = useMemo(
+    () => safeCarousel(settings.carousel),
+    [settings.carousel]
+  );
+
+  /* The rAF loop runs outside React's render cycle, so it reads the current
+     settings from a ref rather than from a captured closure — otherwise the
+     loop would keep animating with whatever values it started with. */
+  const cfgRef = useRef(cfg);
+  cfgRef.current = cfg;
+
+  /* A hero that moves forever with no way to stop it is exactly what the
+     reduced-motion setting exists for. CSS cannot reach a rAF loop, so it
+     is checked here. */
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReducedMotion(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
 
   /* The carousel is owner-managed: each visible slide walks the runway, and a
      slide may either link to a product or carry its own media and copy.
@@ -73,14 +96,16 @@ export default function Runway() {
   /* --- placement: one straight row, constant size --- */
   const place = useCallback(
     (el: HTMLElement, i: number, prog: number, count: number) => {
-      const total = count * STRIDE;
+      const { itemWidth, gap } = cfgRef.current;
+      const stride = itemWidth + gap;
+      const total = count * stride;
       // Shift the wrap point fully off the left edge so the jump back to the
       // right is never visible.
-      const x = ((i * STRIDE - prog) % total + total) % total - ITEM_W;
+      const x = ((i * stride - prog) % total + total) % total - itemWidth;
 
       // Every look is the same size; depth comes from turning each one to
       // face the centre and pushing the edges away from the viewer.
-      const centre = x + ITEM_W / 2;
+      const centre = x + itemWidth / 2;
       // Clamped to +/-1 so looks that are off-stage do not pile up at an
       // extreme angle. The turn stays gentle on purpose: a steep rotation
       // foreshortens the garment and it stops reading as a consistent size.
@@ -111,14 +136,15 @@ export default function Runway() {
       el.classList.add("detail");
     }
     const cs = coverScaleRef.current;
+    const { itemWidth, itemHeight } = cfgRef.current;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let s = (vh * 0.78) / (ITEM_H * cs);
+    let s = (vh * 0.78) / (itemHeight * cs);
     const maxBoxW = vw - 2 * (vw < 760 ? 30 : 300);
-    if (ITEM_W * s * cs > maxBoxW) s = maxBoxW / (ITEM_W * cs);
+    if (itemWidth * s * cs > maxBoxW) s = maxBoxW / (itemWidth * cs);
     const mcy = 900 - vh / (2 * cs);
-    const x = 720 - (ITEM_W * s) / 2;
-    const y = mcy - (ITEM_H * s) / 2;
+    const x = 720 - (itemWidth * s) / 2;
+    const y = mcy - (itemHeight * s) / 2;
     el.style.transform =
       `translate3d(${x}px,${y}px,0) rotateY(0deg) scale(${s})`;
     el.style.zIndex = "200000";
@@ -143,7 +169,10 @@ export default function Runway() {
     return () => window.removeEventListener("resize", updateScale);
   }, [positionDetail]);
 
-  /* --- animation loop --- */
+  /* --- animation loop ---
+     Runs on every frame so the row can be repositioned when the owner
+     changes the item size, but only *advances* when autoplay is on and the
+     visitor has not asked for reduced motion. */
   useEffect(() => {
     let raf = 0;
     const frame = (now: number) => {
@@ -151,9 +180,15 @@ export default function Runway() {
       const dt = Math.min(now - lastTimeRef.current, MAX_FRAME_MS);
       lastTimeRef.current = now;
       const count = modelRefs.current.length;
-      if (!pausedRef.current && count > 0) {
-        const total = count * STRIDE;
-        progRef.current = (progRef.current + (dt / 1000) * SPEED) % total;
+      const { itemWidth, gap, speed, autoPlay, direction } = cfgRef.current;
+      if (count > 0) {
+        const total = count * (itemWidth + gap);
+        const moving =
+          !pausedRef.current && autoPlay && !reducedMotion && speed > 0;
+        if (moving) {
+          const delta = (dt / 1000) * speed * (direction === "reverse" ? -1 : 1);
+          progRef.current = ((progRef.current + delta) % total + total) % total;
+        }
         for (let i = 0; i < count; i++) {
           if (i === openIndexRef.current) continue;
           const el = modelRefs.current[i];
@@ -164,7 +199,30 @@ export default function Runway() {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [place]);
+  }, [place, reducedMotion]);
+
+  /* --- manual navigation ---
+     One arrow press nudges the row by `itemsPerMove` strides. The row is a
+     continuous loop, so both directions always have somewhere to go; there
+     is no start or end to run out of. */
+  const nudge = useCallback((dir: -1 | 1) => {
+    const count = modelRefs.current.length;
+    if (count === 0) return;
+    const { itemWidth, gap, itemsPerMove } = cfgRef.current;
+    const total = count * (itemWidth + gap);
+    const delta = dir * itemsPerMove * (itemWidth + gap);
+    progRef.current = ((progRef.current + delta) % total + total) % total;
+    for (let i = 0; i < count; i++) {
+      const el = modelRefs.current[i];
+      if (el && i !== openIndexRef.current) {
+        // Ease the jump so an arrow press reads as travel, not a cut.
+        el.style.transition = `transform ${cfgRef.current.transitionMs}ms cubic-bezier(0.16,1,0.3,1)`;
+        window.setTimeout(() => {
+          if (el) el.style.transition = "";
+        }, cfgRef.current.transitionMs);
+      }
+    }
+  }, []);
 
   /* --- open / close a look --- */
   const openDetail = useCallback(
@@ -195,8 +253,12 @@ export default function Runway() {
     });
     if (el) {
       el.classList.add("detail");
-      place(el, idx, progRef.current, items.length);
-      setTimeout(() => el.classList.remove("detail"), 650);
+      /* Count comes from the ref array, not from `items`, so a slide added or
+         removed while a look was open cannot leave this computing the wrap
+         against a stale length. */
+      place(el, idx, progRef.current, modelRefs.current.length);
+      const settle = cfgRef.current.transitionMs;
+      setTimeout(() => el.classList.remove("detail"), settle);
     }
     openIndexRef.current = null;
     pausedRef.current = false;
@@ -256,10 +318,22 @@ export default function Runway() {
   }
 
   return (
-    <div className="runway-root">
+    <div
+      className="runway-root"
+      style={
+        {
+          // The stage CSS sizes each look from these, so an owner change
+          // takes effect without touching the stylesheet.
+          "--look-w": `${cfg.itemWidth}px`,
+          "--look-h": `${cfg.itemHeight}px`,
+        } as React.CSSProperties
+      }
+    >
       <div className="stage" ref={stageRef}>
         <div id="models">
-          {items.map(({ slide, product, headline }, i) => (
+          {items.map(({ slide, product, headline }, i) => {
+            const media = slideMedia(slide);
+            return (
             <button
               key={slide.id}
               ref={(el) => {
@@ -275,24 +349,22 @@ export default function Runway() {
               tabIndex={-1}
             >
               <div className="model-inner">
-                {slide.media ? (
-                  slide.mediaType === "video" ? (
-                    <video
-                      src={slide.media}
-                      className="watch-img"
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                    />
-                  ) : (
-                    <img
-                      src={slide.media}
-                      alt=""
-                      className="watch-img"
-                      draggable={false}
-                    />
-                  )
+                {media ? (
+                  <MediaFrame
+                    className="runway-media"
+                    media={{ ...media, alt: media.alt ?? headline }}
+                    fit="contain"
+                    /* The first few looks are on screen at once; the rest
+                       wait until they travel into view. */
+                    eager={i < 3}
+                    fallback={
+                      product ? (
+                        <GarmentSwatch product={product} size="hero" />
+                      ) : (
+                        <span className="runway-slide-title">{headline}</span>
+                      )
+                    }
+                  />
                 ) : product?.img ? (
                   <img
                     src={product.img}
@@ -311,9 +383,31 @@ export default function Runway() {
                 )}
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
+
+      {/* Manual navigation. Toggled from Admin -> Carousel -> Settings; the
+          loop keeps running normally when these are turned off. */}
+      {cfg.showArrows && items.length > 1 && openIndex === null && (
+        <div className="runway-nav">
+          <button
+            className="runway-arrow prev"
+            onClick={() => nudge(-1)}
+            aria-label="Previous looks"
+          >
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button
+            className="runway-arrow next"
+            onClick={() => nudge(1)}
+            aria-label="Next looks"
+          >
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      )}
 
       {openIndex === null && (
         <div className="runway-hint">

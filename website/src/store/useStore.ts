@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
   Account,
+  CarouselSettings,
+  HeroSettings,
   ImageAdjust,
   CartLine,
   Order,
@@ -14,6 +16,7 @@ import { seedSlides } from "../data/slides";
 import { isPlainSlide, slideForProduct } from "../lib/slides";
 import { BRAND } from "../config/brand";
 import { SEED_PRODUCTS } from "../data/products";
+import { DEFAULT_CAROUSEL, DEFAULT_HERO, safeCarousel } from "../config/hero";
 import { sha256 } from "../lib/hash";
 import {
   OWNER_EMAIL,
@@ -47,6 +50,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     "Built in Accra. Worn worldwide. Small runs, heavy fabrics, no restocks.",
   newsletterNote: "Join the waitlist for early access to every drop.",
   imageAdjust: {},
+  hero: DEFAULT_HERO,
+  heroDraft: null,
+  carousel: DEFAULT_CAROUSEL,
 };
 
 // >>> EDIT: tax rate — 0.18 means 18%.
@@ -92,6 +98,20 @@ interface StoreState {
   /** Set (or clear, with null) the size/position tweak for one image. */
   setImageAdjust: (path: string, adjust: ImageAdjust | null) => void;
   resetSettings: () => void;
+
+  /* ---- hero (draft / publish) ---- */
+  /** Edit the unpublished working copy. Visitors keep seeing the live hero. */
+  updateHeroDraft: (patch: Partial<HeroSettings>) => void;
+  /** Copy the draft over the live hero. */
+  publishHero: () => void;
+  /** Throw the draft away and go back to what is live. */
+  discardHeroDraft: () => void;
+  /** Start a fresh draft from the packaged defaults. */
+  resetHero: () => void;
+
+  /* ---- carousel settings ---- */
+  updateCarousel: (patch: Partial<CarouselSettings>) => void;
+  resetCarousel: () => void;
 
   /* ---- cart ---- */
   cart: CartLine[];
@@ -229,7 +249,16 @@ export const useStore = create<StoreState>()(
           slides: payload.slides,
           // Merge over defaults so a backup made before a new setting existed
           // does not leave that setting undefined.
-          settings: { ...DEFAULT_SETTINGS, ...payload.settings },
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...payload.settings,
+            hero: { ...DEFAULT_HERO, ...(payload.settings?.hero ?? {}) },
+            heroDraft: payload.settings?.heroDraft ?? null,
+            carousel: safeCarousel({
+              ...DEFAULT_CAROUSEL,
+              ...(payload.settings?.carousel ?? {}),
+            }),
+          },
           orders: payload.orders,
           accounts: payload.accounts ?? s.accounts,
           // A restored catalog invalidates anything referencing old products.
@@ -251,6 +280,42 @@ export const useStore = create<StoreState>()(
           return { settings: { ...s.settings, imageAdjust: next } };
         }),
       resetSettings: () => set({ settings: DEFAULT_SETTINGS }),
+
+      /* ---------- hero ---------- */
+      /* The draft starts as a copy of what is live, so opening the editor
+         and changing one field never blanks the other twelve. */
+      updateHeroDraft: (patch) =>
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            heroDraft: { ...(s.settings.heroDraft ?? s.settings.hero), ...patch },
+          },
+        })),
+      publishHero: () =>
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            hero: s.settings.heroDraft ?? s.settings.hero,
+            heroDraft: null,
+          },
+        })),
+      discardHeroDraft: () =>
+        set((s) => ({ settings: { ...s.settings, heroDraft: null } })),
+      resetHero: () =>
+        set((s) => ({ settings: { ...s.settings, heroDraft: DEFAULT_HERO } })),
+
+      /* ---------- carousel settings ---------- */
+      /* Clamped on write as well as on read: a value that never enters the
+         store cannot reach the DOM through some other path later. */
+      updateCarousel: (patch) =>
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            carousel: safeCarousel({ ...s.settings.carousel, ...patch }),
+          },
+        })),
+      resetCarousel: () =>
+        set((s) => ({ settings: { ...s.settings, carousel: DEFAULT_CAROUSEL } })),
 
       /* ---------- cart ---------- */
       cart: [],
@@ -397,7 +462,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 10,
+      version: 11,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -427,13 +492,43 @@ export const useStore = create<StoreState>()(
         // v7 -> v8: settings gained imageAdjust. Merging DEFAULT_SETTINGS in
         // restoreBackup/migrate covers it, but the catalog also moved to
         // square-canvas photos, so reseed it once more.
+        // v10 -> v11: the hero and the carousel settings arrived, and slides
+        // gained `richMedia` for video / animation / 3D. Nothing stored is
+        // stale — the new fields simply did not exist yet — so this merges
+        // defaults underneath and keeps every product, slide, order and
+        // account exactly as the owner left them.
+        if (version === 10) {
+          return {
+            ...old,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...(old.settings ?? {}),
+              hero: { ...DEFAULT_HERO, ...(old.settings?.hero ?? {}) },
+              heroDraft: old.settings?.heroDraft ?? null,
+              carousel: safeCarousel({
+                ...DEFAULT_CAROUSEL,
+                ...(old.settings?.carousel ?? {}),
+              }),
+            },
+          } as PersistedSlice;
+        }
+
         if (version >= 4 && version <= 9) {
           return {
             ...old,
             catalog: SEED_PRODUCTS,
             // Merge over defaults so settings added since the stored version
             // exist rather than being undefined.
-            settings: { ...DEFAULT_SETTINGS, ...(old.settings ?? {}) },
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...(old.settings ?? {}),
+              hero: { ...DEFAULT_HERO, ...(old.settings?.hero ?? {}) },
+              heroDraft: old.settings?.heroDraft ?? null,
+              carousel: safeCarousel({
+                ...DEFAULT_CAROUSEL,
+                ...(old.settings?.carousel ?? {}),
+              }),
+            },
             // Slides that merely echoed their product now inherit instead,
             // so future product edits flow through to the carousel.
             slides: (old.slides ?? []).map((sl) => {

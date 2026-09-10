@@ -1,13 +1,15 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { useStore } from "../../store/useStore";
 import { useToast } from "../Toast";
 import type { Slide } from "../../types";
 import { resolveSlide } from "../../lib/slides";
+import { MEDIA_LABELS, slideMedia } from "../../lib/media";
+import MediaFrame from "../media/MediaFrame";
+import MediaPicker from "./MediaPicker";
+import CarouselSettingsPanel from "./CarouselSettingsPanel";
 
-/** Data-URL media is held in localStorage, so keep uploads modest. */
-const MAX_IMAGE_BYTES = 1_200_000;
-const MAX_VIDEO_BYTES = 2_500_000;
+type Section = "slides" | "settings";
 
 export default function CarouselManager() {
   const slides = useStore((s) => s.slides);
@@ -20,36 +22,13 @@ export default function CarouselManager() {
   const syncSlides = useStore((s) => s.syncSlidesWithCatalog);
   const toast = useToast();
 
+  const [section, setSection] = useState<Section>("slides");
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const visibleCount = slides.filter((s) => s.visible).length;
   const linkedIds = new Set(slides.map((s) => s.productId).filter(Boolean));
   const unlisted = catalog.filter((p) => !linkedIds.has(p.id)).length;
-
-  const pickMedia = (id: string, file: File | undefined) => {
-    if (!file) return;
-    const isVideo = file.type.startsWith("video/");
-    const cap = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-    if (file.size > cap) {
-      setError(
-        `${file.name} is ${(file.size / 1_000_000).toFixed(1)}MB — keep ${
-          isVideo ? "video" : "images"
-        } under ${(cap / 1_000_000).toFixed(1)}MB, it is stored in this browser.`
-      );
-      return;
-    }
-    setError(null);
-    const reader = new FileReader();
-    reader.onload = () =>
-      updateSlide(id, {
-        media: String(reader.result),
-        mediaType: isVideo ? "video" : "image",
-      });
-    reader.readAsDataURL(file);
-  };
 
   const createSlide = () => {
     const slide: Slide = {
@@ -57,6 +36,7 @@ export default function CarouselManager() {
       productId: null,
       media: null,
       mediaType: "image",
+      richMedia: null,
       headline: "NEW SLIDE",
       description: "Describe this look.",
       ctaLabel: "Shop now",
@@ -74,6 +54,25 @@ export default function CarouselManager() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
     >
+      <div className="toolbar">
+        <button
+          className={`chip${section === "slides" ? " active" : ""}`}
+          onClick={() => setSection("slides")}
+        >
+          Slides
+        </button>
+        <button
+          className={`chip${section === "settings" ? " active" : ""}`}
+          onClick={() => setSection("settings")}
+        >
+          Size, movement &amp; arrows
+        </button>
+      </div>
+
+      {section === "settings" ? (
+        <CarouselSettingsPanel />
+      ) : (
+      <>
       <div className="toolbar">
         <button className="chip active" onClick={createSlide}>
           + Add slide
@@ -106,8 +105,6 @@ export default function CarouselManager() {
         </span>
       </div>
 
-      {error && <div className="field-error">{error}</div>}
-
       {slides.length === 0 ? (
         <div className="empty-state">
           <div className="empty-title">No slides</div>
@@ -121,6 +118,7 @@ export default function CarouselManager() {
           {slides.map((slide, i) => {
             const r = resolveSlide(slide, catalog);
             const product = r.product;
+            const media = slideMedia(slide);
             const open = editing === slide.id;
             const inherits =
               slide.headline === null && slide.description === null;
@@ -152,12 +150,8 @@ export default function CarouselManager() {
                   </div>
 
                   <div className="slide-thumb">
-                    {slide.media ? (
-                      slide.mediaType === "video" ? (
-                        <video src={slide.media} muted />
-                      ) : (
-                        <img src={slide.media} alt="" />
-                      )
+                    {media ? (
+                      <MediaFrame media={media} fit="cover" eager />
                     ) : (
                       <span>{r.headline.charAt(0)}</span>
                     )}
@@ -167,7 +161,7 @@ export default function CarouselManager() {
                     <div className="admin-piece-name">{r.headline}</div>
                     <div className="admin-piece-meta">
                       {product ? product.name : "No product linked"} ·{" "}
-                      {slide.media ? slide.mediaType : "swatch"}
+                      {media ? MEDIA_LABELS[media.kind] : "swatch"}
                       {inherits && product ? " · follows product" : ""}
                     </div>
                   </div>
@@ -293,45 +287,27 @@ export default function CarouselManager() {
                       </div>
                     </div>
 
-                    <div className="form-group">
-                      <label>Slide media (image or video)</label>
-                      <input
-                        ref={(el) => {
-                          fileRefs.current[slide.id] = el;
-                        }}
-                        type="file"
-                        accept="image/*,video/*"
-                        className="admin-file"
-                        onChange={(e) =>
-                          pickMedia(slide.id, e.target.files?.[0])
-                        }
-                      />
-                      {slide.media && (
-                        <button
-                          className="link-btn"
-                          onClick={() => {
-                            updateSlide(slide.id, {
-                              media: null,
-                              mediaType: "image",
-                            });
-                            const el = fileRefs.current[slide.id];
-                            if (el) el.value = "";
-                          }}
-                        >
-                          Remove media
-                        </button>
-                      )}
+                    <MediaPicker
+                      label="Slide media"
+                      value={media}
+                      onChange={(next) =>
+                        updateSlide(slide.id, {
+                          richMedia: next,
+                          // Keep the legacy fields in step so an older
+                          // backup exported from this build still works.
+                          media: next ? next.src : null,
+                          mediaType: next?.kind === "video" ? "video" : "image",
+                        })
+                      }
+                      help="With no media the slide falls back to the linked product's photo."
+                    />
+
+                    {product && (
                       <div className="field-help">
-                        With no media the slide uses the linked product's
-                        photo. Images under 1.2MB, video under 2.5MB.
+                        Leave headline, description or link empty to follow the
+                        product — they then update whenever you edit it.
                       </div>
-                      {product && (
-                        <div className="field-help">
-                          Leave headline, description or link empty to follow
-                          the product — they then update whenever you edit it.
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
                 )}
               </li>
@@ -347,6 +323,8 @@ export default function CarouselManager() {
         only if you never customised it; a slide you edited is kept and simply
         unlinked.
       </div>
+      </>
+      )}
     </motion.div>
   );
 }

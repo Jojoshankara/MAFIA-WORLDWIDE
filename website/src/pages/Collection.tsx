@@ -52,8 +52,9 @@ export default function Collection() {
         <span>{label}</span>
       </div>
 
-      {/* Owner-managed slides — same source as the runway. */}
-      <Carousel autoPlayMs={5000} />
+      {/* Owner-managed slides — same source as the runway. Size, movement
+          and arrows all come from Admin -> Carousel -> Settings. */}
+      <Carousel />
 
       <div className="page-head">
         <div>

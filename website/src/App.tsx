@@ -6,7 +6,6 @@ import Header from "./components/Header";
 import BottomNav from "./components/BottomNav";
 import Footer from "./components/Footer";
 import SearchOverlay from "./components/SearchOverlay";
-import SplashScreen from "./components/SplashScreen";
 import CartNotificationDrawer from "./components/CartNotificationDrawer";
 import { useStore } from "./store/useStore";
 
@@ -72,9 +71,6 @@ export default function App() {
 
   return (
     <>
-      {/* Plays once per browsing session, then unmounts itself entirely. */}
-      <SplashScreen />
-
       {!isHome && settings.bannerEnabled && settings.bannerText.trim() && (
         <div className="utility-banner">{settings.bannerText}</div>
       )}

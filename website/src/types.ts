@@ -103,13 +103,46 @@ export interface Order {
 
 /* ---------------- Carousel ---------------- */
 
+/**
+ * What kind of thing a slide's media actually is. Each kind gets its own
+ * renderer — a GLB is not an <img> with a different extension.
+ *   image     — jpg/png/webp/avif, drawn as <img>
+ *   video     — mp4/webm, drawn as <video>
+ *   animation — animated gif/webp/apng as <img>, or a Lottie .json player
+ *   model3d   — glb/gltf, drawn in a WebGL canvas the visitor can orbit
+ */
+export type MediaKind = "image" | "video" | "animation" | "model3d";
+
+/** Everything needed to render one piece of media, whatever its kind. */
+export interface SlideMedia {
+  /** Data URL for an upload, or a path/URL for a hosted asset. */
+  src: string;
+  kind: MediaKind;
+  /** Still shown while a video or model loads, and if it fails. */
+  poster?: string | null;
+  /** Describes the media for screen readers. */
+  alt?: string;
+  /** model3d only: auto-rotate the model when nobody is dragging it. */
+  autoRotate?: boolean;
+  /** model3d only: let the visitor orbit and zoom. */
+  interactive?: boolean;
+  /** video/animation only: loop playback. */
+  loop?: boolean;
+}
+
 export interface Slide {
   id: string;
   /** Linked product — supplies the garment swatch, price and CTA target. */
   productId: string | null;
   /** Custom media as a data URL. Overrides the product swatch when set. */
   media: string | null;
+  /**
+   * Legacy field kept so slides saved before the multi-media upgrade keep
+   * working. `richMedia` wins whenever it is set.
+   */
   mediaType: "image" | "video";
+  /** Full media description. Set by the media picker; supersedes `media`. */
+  richMedia?: SlideMedia | null;
   /** null = follow the linked product's name. */
   headline: string | null;
   /** null = follow the linked product's description. */
@@ -149,4 +182,93 @@ export interface SiteSettings {
   newsletterNote: string;
   /** Keyed by image path, e.g. "/products/mask-tee-black.webp". */
   imageAdjust: Record<string, ImageAdjust>;
+  /** The live hero, as visitors see it. */
+  hero: HeroSettings;
+  /**
+   * The owner's unpublished working copy. The admin panel edits this and
+   * previews it; Publish copies it over `hero`. null means no pending edits.
+   */
+  heroDraft: HeroSettings | null;
+  /** Size, movement and navigation settings for both carousels. */
+  carousel: CarouselSettings;
+}
+
+/* ---------------- Hero ---------------- */
+
+export type HeroAlign = "left" | "centre" | "right";
+export type HeroHeight = "compact" | "standard" | "tall" | "full";
+/** How the headline is set. */
+export type HeroTypeface = "display" | "serif" | "mono";
+/** Entrance treatment for the hero copy. */
+export type HeroAnimation = "none" | "fade" | "rise" | "stagger";
+
+export interface HeroSettings {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  /** Small line above the title. */
+  eyebrow: string;
+  /** Background media — image, video, animation or 3D model. */
+  media: SlideMedia | null;
+  /** Solid colour behind the media, and the fallback when there is none. */
+  backgroundColour: string | null;
+  /** 0–100. How much the media is darkened so type stays legible. */
+  overlay: number;
+  align: HeroAlign;
+  height: HeroHeight;
+  typeface: HeroTypeface;
+  animation: HeroAnimation;
+  /** Headline size multiplier, 0.6–1.8. */
+  titleScale: number;
+  ctaLabel: string;
+  ctaHref: string;
+  secondaryLabel: string;
+  secondaryHref: string;
+  /** Per-element visibility, so the owner can strip the hero right back. */
+  showEyebrow: boolean;
+  showTitle: boolean;
+  showSubtitle: boolean;
+  showCta: boolean;
+  showSecondary: boolean;
+  showScrollCue: boolean;
+}
+
+/* ---------------- Carousel ---------------- */
+
+export type CarouselDirection = "forward" | "reverse";
+
+export interface CarouselSettings {
+  /* --- item size --- */
+  /** Track item width in px at desktop. */
+  itemWidth: number;
+  /** Track item height in px at desktop. */
+  itemHeight: number;
+  /** Item never grows past this, whatever the viewport. */
+  maxItemWidth: number;
+  /** Space between items, px. */
+  gap: number;
+  /** Items in view — one per breakpoint, so mobile is not a shrunk desktop. */
+  visibleDesktop: number;
+  visibleTablet: number;
+  visibleMobile: number;
+  /** "auto" uses itemWidth/itemHeight; anything else is a CSS aspect-ratio. */
+  aspectRatio: string;
+
+  /* --- movement --- */
+  direction: CarouselDirection;
+  /** Runway travel speed, stage px per second. */
+  speed: number;
+  /** Slide transition length, ms. */
+  transitionMs: number;
+  autoPlay: boolean;
+  /** Pause between automatic advances, ms. */
+  autoPlayMs: number;
+  /** Items advanced per arrow press or automatic step. */
+  itemsPerMove: number;
+  /** Wrap around at the ends instead of stopping. */
+  loop: boolean;
+
+  /* --- navigation --- */
+  showArrows: boolean;
+  showDots: boolean;
 }
