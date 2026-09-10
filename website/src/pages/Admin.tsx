@@ -82,8 +82,11 @@ export default function Admin() {
   const catalog = useStore((s) => s.catalog);
   const orders = useStore((s) => s.orders);
   const slides = useStore((s) => s.slides);
-  /* Marks the Hero tab when there are unpublished changes waiting. */
+  /* Marks the Hero and Carousel tabs when changes are waiting to go live. */
   const heroDraftPending = useStore((s) => s.settings.heroDraft !== null);
+  const carouselDraftPending = useStore(
+    (s) => s.settings.carouselDraft !== null
+  );
   const addProduct = useStore((s) => s.addProduct);
   const updateProduct = useStore((s) => s.updateProduct);
   const removeProduct = useStore((s) => s.removeProduct);
@@ -286,6 +289,7 @@ export default function Admin() {
           onClick={() => setTab("carousel")}
         >
           Carousel ({slides.filter((sl) => sl.visible).length})
+          {carouselDraftPending ? " •" : ""}
         </button>
         <button
           className={`chip${tab === "branding" ? " active" : ""}`}

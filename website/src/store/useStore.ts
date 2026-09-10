@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   hero: DEFAULT_HERO,
   heroDraft: null,
   carousel: DEFAULT_CAROUSEL,
+  carouselDraft: null,
 };
 
 // >>> EDIT: tax rate — 0.18 means 18%.
@@ -109,8 +110,14 @@ interface StoreState {
   /** Start a fresh draft from the packaged defaults. */
   resetHero: () => void;
 
-  /* ---- carousel settings ---- */
-  updateCarousel: (patch: Partial<CarouselSettings>) => void;
+  /* ---- carousel settings (draft / apply) ---- */
+  /** Edit the unapplied working copy. The live carousel is untouched. */
+  updateCarouselDraft: (patch: Partial<CarouselSettings>) => void;
+  /** Copy the draft over the live settings. */
+  applyCarousel: () => void;
+  /** Throw the draft away and go back to what is live. */
+  discardCarouselDraft: () => void;
+  /** Start a fresh draft from the packaged defaults. */
   resetCarousel: () => void;
 
   /* ---- cart ---- */
@@ -258,6 +265,8 @@ export const useStore = create<StoreState>()(
               ...DEFAULT_CAROUSEL,
               ...(payload.settings?.carousel ?? {}),
             }),
+            // A restored backup is applied, not left pending.
+            carouselDraft: null,
           },
           orders: payload.orders,
           accounts: payload.accounts ?? s.accounts,
@@ -304,18 +313,35 @@ export const useStore = create<StoreState>()(
       resetHero: () =>
         set((s) => ({ settings: { ...s.settings, heroDraft: DEFAULT_HERO } })),
 
-      /* ---------- carousel settings ---------- */
-      /* Clamped on write as well as on read: a value that never enters the
-         store cannot reach the DOM through some other path later. */
-      updateCarousel: (patch) =>
+      /* ---------- carousel settings ----------
+         Same draft/apply shape as the hero: the owner tunes a copy and
+         previews it, and visitors see nothing until Apply. Values are
+         clamped on write as well as on read, so a bad number never enters
+         the store and cannot reach the DOM through some other path later. */
+      updateCarouselDraft: (patch) =>
         set((s) => ({
           settings: {
             ...s.settings,
-            carousel: safeCarousel({ ...s.settings.carousel, ...patch }),
+            carouselDraft: safeCarousel({
+              ...(s.settings.carouselDraft ?? s.settings.carousel),
+              ...patch,
+            }),
           },
         })),
+      applyCarousel: () =>
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            carousel: s.settings.carouselDraft ?? s.settings.carousel,
+            carouselDraft: null,
+          },
+        })),
+      discardCarouselDraft: () =>
+        set((s) => ({ settings: { ...s.settings, carouselDraft: null } })),
       resetCarousel: () =>
-        set((s) => ({ settings: { ...s.settings, carousel: DEFAULT_CAROUSEL } })),
+        set((s) => ({
+          settings: { ...s.settings, carouselDraft: DEFAULT_CAROUSEL },
+        })),
 
       /* ---------- cart ---------- */
       cart: [],
@@ -462,7 +488,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 11,
+      version: 12,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -492,6 +518,20 @@ export const useStore = create<StoreState>()(
         // v7 -> v8: settings gained imageAdjust. Merging DEFAULT_SETTINGS in
         // restoreBackup/migrate covers it, but the catalog also moved to
         // square-canvas photos, so reseed it once more.
+        // v11 -> v12: carousel settings gained a draft, so the owner can
+        // preview changes before visitors see them. Nothing stored is stale;
+        // the new field simply starts empty.
+        if (version === 11) {
+          return {
+            ...old,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...(old.settings ?? {}),
+              carouselDraft: old.settings?.carouselDraft ?? null,
+            },
+          } as PersistedSlice;
+        }
+
         // v10 -> v11: the hero and the carousel settings arrived, and slides
         // gained `richMedia` for video / animation / 3D. Nothing stored is
         // stale — the new fields simply did not exist yet — so this merges
@@ -509,6 +549,7 @@ export const useStore = create<StoreState>()(
                 ...DEFAULT_CAROUSEL,
                 ...(old.settings?.carousel ?? {}),
               }),
+              carouselDraft: old.settings?.carouselDraft ?? null,
             },
           } as PersistedSlice;
         }

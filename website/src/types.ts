@@ -191,6 +191,12 @@ export interface SiteSettings {
   heroDraft: HeroSettings | null;
   /** Size, movement and navigation settings for both carousels. */
   carousel: CarouselSettings;
+  /**
+   * The owner's unapplied working copy, same idea as `heroDraft`. The admin
+   * panel edits and previews this; Apply copies it over `carousel`.
+   * null means no pending edits.
+   */
+  carouselDraft: CarouselSettings | null;
 }
 
 /* ---------------- Hero ---------------- */

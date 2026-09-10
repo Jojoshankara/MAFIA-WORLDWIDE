@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CATEGORIES, filterByCategory } from "../data/products";
 import ProductCard from "../components/ProductCard";
 import Carousel from "../components/Carousel";
@@ -32,6 +32,14 @@ export default function Collection() {
 
   const catalog = useStore((s) => s.catalog);
   const settings = useStore((s) => s.settings);
+  const session = useStore((s) => s.session);
+  const [params] = useSearchParams();
+
+  /* Owner-only preview of unapplied carousel settings. Gated on the session
+     so a shared link can never show a customer work in progress. */
+  const previewingCarousel =
+    params.get("preview") === "carousel" && session?.role === "owner";
+  const carouselDraft = settings.carouselDraft;
 
   const products = useMemo(() => {
     let list = filterByCategory(catalog, category);
@@ -53,8 +61,15 @@ export default function Collection() {
       </div>
 
       {/* Owner-managed slides — same source as the runway. Size, movement
-          and arrows all come from Admin -> Carousel -> Settings. */}
-      <Carousel />
+          and arrows all come from Admin -> Carousel -> Settings.
+          "?preview=carousel" renders the owner's unapplied draft instead. */}
+      {previewingCarousel && (
+        <div className="preview-bar" role="status">
+          Previewing unapplied carousel changes — visitors still see the live
+          version.
+        </div>
+      )}
+      <Carousel settings={previewingCarousel ? carouselDraft ?? undefined : undefined} />
 
       <div className="page-head">
         <div>

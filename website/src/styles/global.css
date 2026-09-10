@@ -4619,3 +4619,46 @@ button.colour-dot.active {
     flex-direction: column;
   }
 }
+
+/* ==========================================
+   28. ADMIN — CAROUSEL PREVIEW
+   The real Carousel component rendered at a fixed
+   device width, so what the owner sees is what
+   visitors get rather than an illustration of it.
+   ========================================== */
+.carousel-preview-frame {
+  border: 1px solid var(--pill-border);
+  background: var(--bg-color);
+  padding: 16px;
+  margin-bottom: 10px;
+  /* A 1200px desktop stage will not fit a narrow admin column, so it scrolls
+     rather than squeezing the layout it is supposed to be demonstrating. */
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.carousel-preview-stage {
+  /* Width is set inline from the chosen device. */
+  max-width: none;
+  margin: 0 auto;
+}
+
+/* The preview is a sample, not the page — trim the outer spacing. */
+.carousel-preview-stage .carousel {
+  margin-bottom: 0;
+}
+
+.carousel-preview-frame::-webkit-scrollbar {
+  height: 8px;
+}
+
+.carousel-preview-frame::-webkit-scrollbar-thumb {
+  background: var(--pill-border);
+  border-radius: 8px;
+}
+
+@media (max-width: 640px) {
+  .carousel-preview-frame {
+    padding: 10px;
+  }
+}

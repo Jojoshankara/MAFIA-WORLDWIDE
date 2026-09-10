@@ -6,6 +6,7 @@ import MediaFrame from "./media/MediaFrame";
 import { resolveSlide } from "../lib/slides";
 import { slideMedia } from "../lib/media";
 import { safeCarousel } from "../config/hero";
+import type { CarouselSettings } from "../types";
 import "./Carousel.css";
 
 /* ============================================================
@@ -21,7 +22,20 @@ import "./Carousel.css";
 const TABLET_MAX = 1024;
 const MOBILE_MAX = 640;
 
-type Breakpoint = "desktop" | "tablet" | "mobile";
+export type Breakpoint = "desktop" | "tablet" | "mobile";
+
+interface CarouselProps {
+  /**
+   * Render with these settings instead of the live ones. Used by the owner
+   * panel to preview an unapplied draft; the public site never passes it.
+   */
+  settings?: CarouselSettings;
+  /**
+   * Lay out for this breakpoint regardless of the real viewport, so the
+   * preview can show the phone layout on a desktop screen.
+   */
+  forceBreakpoint?: Breakpoint;
+}
 
 function currentBreakpoint(): Breakpoint {
   if (typeof window === "undefined") return "desktop";
@@ -30,10 +44,11 @@ function currentBreakpoint(): Breakpoint {
   return "desktop";
 }
 
-export default function Carousel() {
+export default function Carousel({ settings, forceBreakpoint }: CarouselProps = {}) {
   const slides = useStore((s) => s.slides);
   const catalog = useStore((s) => s.catalog);
-  const rawSettings = useStore((s) => s.settings.carousel);
+  const liveSettings = useStore((s) => s.settings.carousel);
+  const rawSettings = settings ?? liveSettings;
   const navigate = useNavigate();
 
   // Clamped on read as well as on write, so a settings object restored from
@@ -64,10 +79,11 @@ export default function Carousel() {
     return () => mq.removeEventListener("change", apply);
   }, []);
 
+  const activeBp = forceBreakpoint ?? bp;
   const perView = Math.min(
-    bp === "mobile"
+    activeBp === "mobile"
       ? cfg.visibleMobile
-      : bp === "tablet"
+      : activeBp === "tablet"
       ? cfg.visibleTablet
       : cfg.visibleDesktop,
     Math.max(count, 1)

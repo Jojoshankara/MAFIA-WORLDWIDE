@@ -1,7 +1,10 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useStore } from "../../store/useStore";
 import { useToast } from "../Toast";
 import { CAROUSEL_LIMITS } from "../../config/hero";
 import type { CarouselDirection } from "../../types";
+import Carousel, { type Breakpoint } from "../Carousel";
 
 /* ============================================================
    CAROUSEL SETTINGS
@@ -21,11 +24,28 @@ const ASPECT_OPTIONS = [
   { value: "16 / 9", label: "Widescreen (16:9)" },
 ];
 
+/** Preview widths, so the owner can check each layout without resizing. */
+const DEVICES: { key: Breakpoint; label: string; width: number }[] = [
+  { key: "desktop", label: "Desktop", width: 1200 },
+  { key: "tablet", label: "Tablet", width: 820 },
+  { key: "mobile", label: "Mobile", width: 390 },
+];
+
 export default function CarouselSettingsPanel() {
-  const carousel = useStore((s) => s.settings.carousel);
-  const updateCarousel = useStore((s) => s.updateCarousel);
+  const live = useStore((s) => s.settings.carousel);
+  const draft = useStore((s) => s.settings.carouselDraft);
+  const updateCarousel = useStore((s) => s.updateCarouselDraft);
+  const applyCarousel = useStore((s) => s.applyCarousel);
+  const discardDraft = useStore((s) => s.discardCarouselDraft);
   const resetCarousel = useStore((s) => s.resetCarousel);
   const toast = useToast();
+
+  const [device, setDevice] = useState<Breakpoint>("desktop");
+
+  /* Controls edit the draft; the draft starts as a copy of what is live, so
+     changing one field never blanks the rest. */
+  const carousel = draft ?? live;
+  const hasChanges = draft !== null;
 
   const L = CAROUSEL_LIMITS;
 
@@ -36,6 +56,80 @@ export default function CarouselSettingsPanel() {
 
   return (
     <div className="carousel-settings">
+      {/* ---------------- apply / discard ---------------- */}
+      <div className="toolbar">
+        <button
+          className={`chip${hasChanges ? " active" : ""}`}
+          disabled={!hasChanges}
+          onClick={() => {
+            applyCarousel();
+            toast("Carousel settings applied — they're live now");
+          }}
+        >
+          {hasChanges ? "Apply changes" : "Applied"}
+        </button>
+        <button
+          className="chip"
+          disabled={!hasChanges}
+          onClick={() => {
+            discardDraft();
+            toast("Changes discarded");
+          }}
+        >
+          Discard changes
+        </button>
+        <Link
+          className="chip"
+          to="/?preview=carousel"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Preview on the site ↗
+        </Link>
+        <span className="toolbar-count">
+          {hasChanges ? "Unapplied changes" : "Live settings"}
+        </span>
+      </div>
+
+      {hasChanges && (
+        <div className="notice-box" style={{ marginBottom: 20 }}>
+          You're editing a draft. Visitors still see the current carousel until
+          you press <strong>Apply changes</strong>.
+        </div>
+      )}
+
+      {/* ---------------- live preview ---------------- */}
+      <h3 className="admin-subhead">Preview</h3>
+      <div className="toolbar" style={{ marginTop: 0 }}>
+        {DEVICES.map((d) => (
+          <button
+            key={d.key}
+            className={`chip${device === d.key ? " active" : ""}`}
+            onClick={() => setDevice(d.key)}
+          >
+            {d.label}
+          </button>
+        ))}
+        <span className="toolbar-count">
+          {DEVICES.find((d) => d.key === device)!.width}px wide
+        </span>
+      </div>
+
+      <div className="carousel-preview-frame">
+        {/* Rendered at the chosen width so the item count and spacing are the
+            real ones for that screen size, not a squeezed desktop layout. */}
+        <div
+          className="carousel-preview-stage"
+          style={{ width: DEVICES.find((d) => d.key === device)!.width }}
+        >
+          <Carousel settings={carousel} forceBreakpoint={device} />
+        </div>
+      </div>
+      <div className="field-help" style={{ marginBottom: 8 }}>
+        This is the collection-page carousel. Runway speed and direction affect
+        the home page — use <strong>Preview on the site</strong> to check those.
+      </div>
+
       {/* ---------------- item size ---------------- */}
       <h3 className="admin-subhead">Item size</h3>
 
@@ -305,7 +399,7 @@ export default function CarouselSettingsPanel() {
           className="chip"
           onClick={() => {
             resetCarousel();
-            toast("Carousel settings reset");
+            toast("Reset to defaults — not applied yet");
           }}
         >
           Reset to defaults
@@ -314,8 +408,8 @@ export default function CarouselSettingsPanel() {
 
       <div className="admin-note">
         These settings apply everywhere the carousel appears — the home runway
-        and the collection pages. Changes save as you make them and take
-        effect immediately.
+        and the collection pages. Nothing changes for visitors until you press
+        Apply changes, so you can tune freely and preview first.
       </div>
     </div>
   );

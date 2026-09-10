@@ -5,6 +5,7 @@ import GarmentSwatch from "./GarmentSwatch";
 import { resolveSlide } from "../lib/slides";
 import { slideMedia } from "../lib/media";
 import { safeCarousel } from "../config/hero";
+import type { CarouselSettings } from "../types";
 import MediaFrame from "./media/MediaFrame";
 import { useToast } from "./Toast";
 
@@ -38,7 +39,15 @@ const MAX_LOOKS = 60; // >>> EDIT: max looks in the loop.
 /** Longest frame step we integrate, so a stalled tab cannot cause a jump. */
 const MAX_FRAME_MS = 48;
 
-export default function Runway() {
+interface RunwayProps {
+  /**
+   * Render with these settings instead of the live ones, so the owner can
+   * preview an unapplied draft. The public site never passes it.
+   */
+  settings?: CarouselSettings;
+}
+
+export default function Runway({ settings: override }: RunwayProps = {}) {
   const stageRef = useRef<HTMLDivElement>(null);
   const modelRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const progRef = useRef(0);
@@ -60,8 +69,8 @@ export default function Runway() {
 
   /* Size, spacing, speed, direction and autoplay are owner-controlled. */
   const cfg = useMemo(
-    () => safeCarousel(settings.carousel),
-    [settings.carousel]
+    () => safeCarousel(override ?? settings.carousel),
+    [override, settings.carousel]
   );
 
   /* The rAF loop runs outside React's render cycle, so it reads the current
