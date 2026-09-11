@@ -1,0 +1,6 @@
+# Supabase CLI scratch: machine-local state, including the linked project ref.
+.branches
+.temp
+
+# Never commit these — they hold service keys.
+.env

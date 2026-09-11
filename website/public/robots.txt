@@ -1,0 +1,16 @@
+# MAFIA WORLDWIDE
+#
+# Closed to crawlers while this is a demonstration build. The Terms page
+# currently states that orders create no contract of sale and that no goods
+# will be dispatched — none of which should be indexed and shown to shoppers.
+#
+# AT LAUNCH: delete the two lines below, replace them with "Allow: /", and
+# add the sitemap line once one is generated.
+User-agent: *
+Disallow: /
+
+# Never worth indexing, whatever happens above.
+# Disallow: /admin
+# Disallow: /admin/login
+# Disallow: /checkout
+# Disallow: /confirmation
