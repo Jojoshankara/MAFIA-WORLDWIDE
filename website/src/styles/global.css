@@ -4741,3 +4741,34 @@ button.colour-dot.active {
     padding: 4px 12px 14px;
   }
 }
+
+/* ==========================================
+   30. CONTENT-FITTED PRODUCT PHOTOS
+   Sized by the garment in the shot rather than
+   by the file's canvas. See src/lib/contentFit.ts.
+   ========================================== */
+.fitted-image {
+  display: block;
+  /* Until the measurement lands this is an ordinary contained image, so the
+     photo is never missing and never jumps in from the wrong place. */
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Measured: width, height and offsets come from the content box, so the
+   garment lands in the same display area as every other product. */
+.fitted-image.measured {
+  object-fit: fill;
+  max-width: none;
+  max-height: none;
+}
+
+/* A content-fitted look on the runway places itself absolutely inside the
+   stage box, so it must not inherit the blanket fill applied to .watch-img. */
+.model .fitted-image.measured,
+.runway-media .fitted-image.measured {
+  position: absolute;
+  padding: 0;
+  object-fit: fill;
+}

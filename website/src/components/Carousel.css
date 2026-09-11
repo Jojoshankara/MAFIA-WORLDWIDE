@@ -135,6 +135,17 @@
   width: 100%;
 }
 
+/* A photo measured by its content places itself absolutely, so it must not be
+   caught by the blanket rule above that pins every child to the whole frame. */
+.carousel-media .fitted-image.measured {
+  position: absolute;
+  inset: auto;
+  object-fit: fill;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+}
+
 /* `contain` never distorts and never crops, which is what cut-out garments
    need. The inset gives the product a little air inside its frame. */
 .carousel-media img,

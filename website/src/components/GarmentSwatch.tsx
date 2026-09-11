@@ -25,10 +25,13 @@ export default function GarmentSwatch({
   product,
   colour,
   size = "card",
+  frameAspect,
 }: {
   product: Product;
   colour?: Colourway;
   size?: "card" | "hero" | "thumb";
+  /** Passed through to the photo so it is sized by the garment, not the file. */
+  frameAspect?: number;
 }) {
   const way = colour ?? product.colours[0];
 
@@ -36,7 +39,13 @@ export default function GarmentSwatch({
   // and only fall back to the drawn silhouette when neither exists.
   const photo = way?.images?.[0] ?? product.img;
   if (photo) {
-    return <ProductImage src={photo} alt={`${product.name} in ${way.name}`} />;
+    return (
+      <ProductImage
+        src={photo}
+        alt={`${product.name} in ${way.name}`}
+        frameAspect={frameAspect}
+      />
+    );
   }
 
   const label = product.graphicText ?? product.name;

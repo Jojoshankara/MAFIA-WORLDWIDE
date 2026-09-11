@@ -5,6 +5,7 @@ import GarmentSwatch from "./GarmentSwatch";
 import MediaFrame from "./media/MediaFrame";
 import { resolveSlide } from "../lib/slides";
 import { slideMedia } from "../lib/media";
+import { parseAspect } from "../lib/contentFit";
 import {
   CAROUSEL_EDGE_PX,
   MOBILE_ITEM_VW,
@@ -346,6 +347,12 @@ export default function Carousel({ settings, forceBreakpoint }: CarouselProps = 
   const gap = cfg.gap;
   const itemW = itemWidthExpression(cfg, activeBp, perView);
   const hasAspect = cfg.aspectRatio !== "auto";
+  /* The frame's width ÷ height. Photos are sized by the garment in them
+     against this, so every product occupies the same display area whatever
+     its source file happens to look like. */
+  const frameAspect = hasAspect
+    ? parseAspect(cfg.aspectRatio, cfg.itemWidth / cfg.itemHeight)
+    : cfg.itemWidth / cfg.itemHeight;
   /* With looping on, the arrows always have somewhere to go. */
   const atStart = !cfg.loop && scrolledToStart;
   const atEnd = !cfg.loop && scrolledToEnd;
@@ -413,14 +420,23 @@ export default function Carousel({ settings, forceBreakpoint }: CarouselProps = 
                     <MediaFrame
                       media={{ ...media, alt: media.alt ?? r.headline }}
                       fit="contain"
+                      frameAspect={frameAspect}
                       fallback={
                         product ? (
-                          <GarmentSwatch product={product} size="hero" />
+                          <GarmentSwatch
+                            product={product}
+                            size="hero"
+                            frameAspect={frameAspect}
+                          />
                         ) : undefined
                       }
                     />
                   ) : product ? (
-                    <GarmentSwatch product={product} size="hero" />
+                    <GarmentSwatch
+                      product={product}
+                      size="hero"
+                      frameAspect={frameAspect}
+                    />
                   ) : (
                     <span className="carousel-fallback">{r.headline}</span>
                   )}

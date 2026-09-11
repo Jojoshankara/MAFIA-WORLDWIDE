@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { SlideMedia } from "../../types";
 import { isLottie, supportsWebGL } from "../../lib/media";
+import FittedImage from "../FittedImage";
 
 /* Heavy renderers are split out of the main bundle. A visitor who never
    meets a 3D model or a Lottie file never downloads three.js or lottie-web. */
@@ -16,6 +17,12 @@ interface MediaFrameProps {
   className?: string;
   /** Rendered when the media cannot be shown at all. */
   fallback?: React.ReactNode;
+  /**
+   * Frame width ÷ height. When given, stills are sized by the subject in the
+   * picture rather than by the file's canvas, so every product occupies the
+   * same display area. See src/lib/contentFit.ts.
+   */
+  frameAspect?: number;
 }
 
 /** Distance ahead of the viewport at which heavy media starts loading. */
@@ -35,6 +42,7 @@ export default function MediaFrame({
   eager = false,
   className = "",
   fallback,
+  frameAspect,
 }: MediaFrameProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(eager);
@@ -99,6 +107,17 @@ export default function MediaFrame({
     switch (media.kind) {
       /* ---------- images ---------- */
       case "image":
+        if (frameAspect) {
+          return (
+            <FittedImage
+              src={media.src}
+              alt={alt}
+              frameAspect={frameAspect}
+              eager={eager}
+              onError={onError}
+            />
+          );
+        }
         return (
           <img
             className="media-el"
@@ -148,6 +167,16 @@ export default function MediaFrame({
           );
         }
         // Animated GIF / APNG / animated WebP: an <img> plays these natively.
+        if (frameAspect) {
+          return (
+            <FittedImage
+              src={media.src}
+              alt={alt}
+              frameAspect={frameAspect}
+              onError={onError}
+            />
+          );
+        }
         return (
           <img
             className="media-el"

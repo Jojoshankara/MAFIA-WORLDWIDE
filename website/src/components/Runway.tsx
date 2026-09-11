@@ -76,6 +76,10 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
   /* The rAF loop runs outside React's render cycle, so it reads the current
      settings from a ref rather than from a captured closure — otherwise the
      loop would keep animating with whatever values it started with. */
+  /* Same rule as the slide carousel: a look is sized by the garment in the
+     picture, not by the canvas the picture arrived on. */
+  const lookAspect = cfg.runwayItemWidth / cfg.runwayItemHeight;
+
   const cfgRef = useRef(cfg);
   cfgRef.current = cfg;
 
@@ -365,12 +369,17 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
                     className="runway-media"
                     media={{ ...media, alt: media.alt ?? headline }}
                     fit="contain"
+                    frameAspect={lookAspect}
                     /* The first few looks are on screen at once; the rest
                        wait until they travel into view. */
                     eager={i < 3}
                     fallback={
                       product ? (
-                        <GarmentSwatch product={product} size="hero" />
+                        <GarmentSwatch
+                          product={product}
+                          size="hero"
+                          frameAspect={lookAspect}
+                        />
                       ) : (
                         <span className="runway-slide-title">{headline}</span>
                       )
@@ -385,7 +394,11 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
                   />
                 ) : product ? (
                   <div className="fill runway-garment">
-                    <GarmentSwatch product={product} size="hero" />
+                    <GarmentSwatch
+                      product={product}
+                      size="hero"
+                      frameAspect={lookAspect}
+                    />
                   </div>
                 ) : (
                   <div className="fill runway-garment">

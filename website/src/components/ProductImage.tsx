@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { useStore } from "../store/useStore";
 import type { ImageAdjust } from "../types";
+import FittedImage from "./FittedImage";
 
 export const NO_ADJUST: ImageAdjust = { scale: 1, x: 0, y: 0 };
 
@@ -22,13 +23,33 @@ export default function ProductImage({
   alt = "",
   className,
   adjust,
+  frameAspect,
 }: {
   src: string;
   alt?: string;
   className?: string;
   adjust?: ImageAdjust;
+  /**
+   * When set, the photo is sized by the garment in it rather than by its own
+   * canvas, so products sit at a consistent scale beside one another. Only
+   * the carousel asks for this; everywhere else keeps its existing sizing.
+   */
+  frameAspect?: number;
 }) {
   const saved = useStore((s) => s.settings.imageAdjust?.[src]);
   const a = adjust ?? saved;
+
+  // The owner's own size/position tweak wins: if they have nudged this photo
+  // by hand, honour that rather than overriding it with an automatic fit.
+  if (frameAspect && !a) {
+    return (
+      <FittedImage
+        src={src}
+        alt={alt}
+        frameAspect={frameAspect}
+        className={className}
+      />
+    );
+  }
   return <img src={src} alt={alt} className={className} style={adjustStyle(a)} />;
 }
