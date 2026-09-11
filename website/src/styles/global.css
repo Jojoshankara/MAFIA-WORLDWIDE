@@ -4669,3 +4669,75 @@ button.colour-dot.active {
     padding: 10px;
   }
 }
+
+/* ==========================================
+   29. ADMIN — SLIDE SIZING BLOCK
+   The size controls surfaced inside the slide
+   list, collapsed until wanted.
+   ========================================== */
+.slide-sizing {
+  border: 1px solid var(--pill-border);
+  background: var(--fill-color);
+  margin-bottom: 20px;
+}
+
+.slide-sizing-toggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 18px;
+  background: transparent;
+  border: none;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+}
+
+.slide-sizing-toggle:hover {
+  background: var(--hover-wash);
+}
+
+.slide-sizing-toggle:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: -2px;
+}
+
+/* The current values, so the block says what it holds while shut. */
+.slide-sizing-state {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: none;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-sizing-body {
+  padding: 4px 18px 18px;
+  border-top: 1px solid var(--pill-border);
+}
+
+.slide-sizing-body .admin-subhead {
+  margin-top: 22px;
+}
+
+@media (max-width: 640px) {
+  .slide-sizing-toggle {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .slide-sizing-state {
+    margin-left: 0;
+    width: 100%;
+  }
+  .slide-sizing-body {
+    padding: 4px 12px 14px;
+  }
+}

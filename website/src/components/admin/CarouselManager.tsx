@@ -8,6 +8,12 @@ import { MEDIA_LABELS, slideMedia } from "../../lib/media";
 import MediaFrame from "../media/MediaFrame";
 import MediaPicker from "./MediaPicker";
 import CarouselSettingsPanel from "./CarouselSettingsPanel";
+import {
+  CarouselDraftActions,
+  CarouselPreview,
+  CarouselSizeFields,
+  useCarouselDraft,
+} from "./CarouselSizeControls";
 
 type Section = "slides" | "settings";
 
@@ -23,8 +29,14 @@ export default function CarouselManager() {
   const toast = useToast();
 
   const [section, setSection] = useState<Section>("slides");
+  /* Collapsed by default: the slide list is what this screen is for, and the
+     size block is here for the trip back and forth while judging a change. */
+  const [sizingOpen, setSizingOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  /* Shared with the Settings tab — one draft, edited from either screen. */
+  const sizing = useCarouselDraft();
 
   const visibleCount = slides.filter((s) => s.visible).length;
   const linkedIds = new Set(slides.map((s) => s.productId).filter(Boolean));
@@ -103,6 +115,37 @@ export default function CarouselManager() {
         <span className="toolbar-count">
           {visibleCount} of {slides.length} showing on the runway
         </span>
+      </div>
+
+      {/* ---------------- item size & preview ----------------
+           The same draft the Settings tab edits, surfaced here so sizing can
+           be judged against the actual slides without leaving the list. */}
+      <div className="slide-sizing">
+        <button
+          className="slide-sizing-toggle"
+          onClick={() => setSizingOpen((v) => !v)}
+          aria-expanded={sizingOpen}
+        >
+          <span>Item size &amp; preview</span>
+          <span className="slide-sizing-state">
+            {sizing.hasChanges ? "Unapplied changes" : "Live"} ·{" "}
+            {sizing.carousel.itemWidth}px ×{" "}
+            {sizing.carousel.aspectRatio === "auto"
+              ? `${sizing.carousel.itemHeight}px`
+              : sizing.carousel.aspectRatio}{" "}
+            · {sizing.carousel.gap}px apart
+          </span>
+          <span aria-hidden="true">{sizingOpen ? "\u2013" : "+"}</span>
+        </button>
+
+        {sizingOpen && (
+          <div className="slide-sizing-body">
+            <CarouselSizeFields settings={sizing.carousel} />
+            <h3 className="admin-subhead">Preview</h3>
+            <CarouselPreview settings={sizing.carousel} />
+            <CarouselDraftActions context="Item size" />
+          </div>
+        )}
       </div>
 
       {slides.length === 0 ? (
