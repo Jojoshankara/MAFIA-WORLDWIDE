@@ -24,15 +24,22 @@ export default function AdminLogin() {
     if (session?.role === "owner") navigate("/admin", { replace: true });
   }, [session, navigate]);
 
-  const submit = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = ownerSignIn(email, passcode);
-    if (problem) {
-      setError(problem);
-      return;
+    setBusy(true);
+    try {
+      const problem = await ownerSignIn(email, passcode);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+      toast("Owner session started");
+      navigate("/admin");
+    } finally {
+      setBusy(false);
     }
-    toast("Owner session started");
-    navigate("/admin");
   };
 
   return (
@@ -83,8 +90,8 @@ export default function AdminLogin() {
 
         {error && <div className="field-error">{error}</div>}
 
-        <button className="btn-primary" type="submit">
-          Enter owner panel
+        <button className="btn-primary" type="submit" disabled={busy}>
+          {busy ? "Checking…" : "Enter owner panel"}
         </button>
 
         <div className="auth-foot">

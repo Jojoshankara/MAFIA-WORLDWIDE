@@ -85,12 +85,20 @@ export function validateBackup(raw: unknown): ValidationResult {
       orders,
       accounts,
     },
+    /* Only what a restore will actually write. An older file may still
+       carry orders and accounts; those are ignored, because both now live
+       on the server and restoring a stale copy over them would lose
+       whatever has happened since the file was saved. */
     summary: [
       `${f.catalog.length} products`,
       `${f.slides.length} slides`,
-      `${orders.length} orders`,
-      accounts ? `${accounts.length} customer accounts` : "no customer accounts",
-    ].join(" · "),
+      "branding and carousel settings",
+      orders.length || accounts?.length
+        ? "(orders and accounts in this file are ignored)"
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   };
 }
 

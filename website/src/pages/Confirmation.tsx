@@ -35,8 +35,9 @@ export default function Confirmation() {
         </motion.div>
         <h1 className="confirmation-title">Order Confirmed</h1>
         <p className="confirmation-message">
-          Thank you for your purchase. Your order has been confirmed and a
-          receipt is on its way to {order.customer.email}.
+          Thank you. Your order is recorded under the number below. Payment
+          has not been taken yet — we will contact you on{" "}
+          {order.customer.email} to arrange it and confirm dispatch.
         </p>
         <div className="confirmation-order-number">
           Order #{order.orderNumber}
@@ -46,7 +47,7 @@ export default function Confirmation() {
           <h4>Payment</h4>
           <div className="receipt-row">
             <span>Status</span>
-            <span>Paid</span>
+            <span>Awaiting payment</span>
           </div>
           <div className="receipt-row">
             <span>Method</span>

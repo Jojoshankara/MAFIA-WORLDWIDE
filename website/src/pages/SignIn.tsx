@@ -183,8 +183,9 @@ export default function SignIn() {
       </motion.form>
 
       <div className="auth-note">
-        Accounts in this build are stored in your own browser only — there is no
-        server, so use a throwaway password. <Link to="/admin/login">Owner sign in</Link>
+        Your account is held securely on the shop's server. Your password is
+        never seen or stored by this website.{" "}
+        <Link to="/admin/login">Owner sign in</Link>
       </div>
     </div>
   );

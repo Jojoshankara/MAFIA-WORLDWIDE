@@ -15,12 +15,8 @@ export default function BackupPanel() {
   const catalog = useStore((s) => s.catalog);
   const slides = useStore((s) => s.slides);
   const settings = useStore((s) => s.settings);
-  const orders = useStore((s) => s.orders);
-  const accounts = useStore((s) => s.accounts);
   const restoreBackup = useStore((s) => s.restoreBackup);
   const toast = useToast();
-
-  const [includeAccounts, setIncludeAccounts] = useState(false);
   const [pending, setPending] = useState<ValidationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -36,8 +32,10 @@ export default function BackupPanel() {
       catalog,
       slides,
       settings,
-      orders,
-      ...(includeAccounts ? { accounts } : {}),
+      // Orders are not exported. They hold customers' names, phone numbers
+      // and addresses, and a file of those sitting in Downloads is a
+      // liability, not a safeguard. They are in the database, backed up there.
+      orders: [],
     };
     downloadBackup(file);
     toast("Backup downloaded");
@@ -66,18 +64,34 @@ export default function BackupPanel() {
     reader.readAsText(file);
   };
 
-  const confirmRestore = () => {
-    if (!pending?.data) return;
-    restoreBackup({
-      catalog: pending.data.catalog,
-      slides: pending.data.slides,
-      settings: pending.data.settings,
-      orders: pending.data.orders,
-      accounts: pending.data.accounts,
-    });
-    setPending(null);
-    if (fileRef.current) fileRef.current.value = "";
-    toast("Backup restored");
+  const [restoring, setRestoring] = useState(false);
+
+  const confirmRestore = async () => {
+    if (!pending?.data || restoring) return;
+    setRestoring(true);
+    try {
+      const { updated, inserted } = await restoreBackup({
+        catalog: pending.data.catalog,
+        slides: pending.data.slides,
+        settings: pending.data.settings,
+      });
+      setPending(null);
+      if (fileRef.current) fileRef.current.value = "";
+      toast(
+        `Restored — ${updated} piece${updated === 1 ? "" : "s"} updated, ` +
+          `${inserted} added`
+      );
+    } catch (err) {
+      /* Saying "restored" after a failed write would leave the owner
+         believing the shop holds something it does not. */
+      setError(
+        err instanceof Error && err.message
+          ? `Restore failed: ${err.message}`
+          : "Restore failed. Nothing was changed."
+      );
+    } finally {
+      setRestoring(false);
+    }
   };
 
   return (
@@ -90,9 +104,10 @@ export default function BackupPanel() {
       <div>
         <h2 className="checkout-section-title">Save a backup</h2>
         <p className="backup-copy">
-          Your products, carousel slides, branding and orders are stored in this
-          browser only. Clearing your browsing data would erase them. Download a
-          backup regularly, and always before making big changes.
+          Your products, carousel slides and branding live in the shop's
+          database, which is backed up by the host. This file is your own
+          copy — take one before any big change, so you can put the shop back
+          the way it was without waiting on anybody.
         </p>
 
         <div className="backup-stats">
@@ -104,27 +119,12 @@ export default function BackupPanel() {
             <span className="stat-label">Slides</span>
             <span className="stat-value">{slides.length}</span>
           </div>
-          <div className="backup-stat">
-            <span className="stat-label">Orders</span>
-            <span className="stat-value">{orders.length}</span>
-          </div>
-          <div className="backup-stat">
-            <span className="stat-label">Accounts</span>
-            <span className="stat-value">{accounts.length}</span>
-          </div>
-        </div>
 
-        <label className="admin-check">
-          <input
-            type="checkbox"
-            checked={includeAccounts}
-            onChange={(e) => setIncludeAccounts(e.target.checked)}
-          />
-          Include customer accounts
-        </label>
+        </div>
         <div className="field-help" style={{ marginBottom: 20 }}>
-          Off by default. Customer accounts contain personal data, so only
-          include them if you are storing the file securely.
+          Customer accounts and orders are not in this file. They hold names,
+          addresses and phone numbers, and they are already kept and backed up
+          on the server — a copy in your downloads would be a liability.
         </div>
 
         <button className="btn-primary" onClick={doExport}>
@@ -133,9 +133,12 @@ export default function BackupPanel() {
 
         <h2 className="checkout-section-title">Restore from a backup</h2>
         <p className="backup-copy">
-          Restoring <strong>replaces</strong> your current products, slides,
-          branding and orders with the contents of the file. It cannot be
-          undone — download a backup of what you have now first.
+          Restoring writes the file back to the shop's database, so every
+          visitor sees the result. Slides and branding are <strong>replaced</strong>.
+          Pieces are matched by their web address: one already in the shop is
+          overwritten, one that is not is added. Pieces missing from the file
+          are left alone rather than deleted, because orders refer to them.
+          This cannot be undone — download a backup of what you have now first.
         </p>
 
         <input
@@ -168,8 +171,12 @@ export default function BackupPanel() {
               >
                 Cancel
               </button>
-              <button className="btn-primary" onClick={confirmRestore}>
-                Replace everything
+              <button
+                className="btn-primary"
+                onClick={() => void confirmRestore()}
+                disabled={restoring}
+              >
+                {restoring ? "Restoring…" : "Restore to the shop"}
               </button>
             </div>
           </div>
@@ -185,14 +192,9 @@ export default function BackupPanel() {
           {mb} MB of about 5 MB ({usage.percent.toFixed(0)}%)
         </div>
         <p className="admin-side-note">
-          Browsers cap storage at roughly 5 MB per site. Uploaded images and
-          video count towards this and fill it fastest. If you get close to the
-          limit, remove unused slide media.
-        </p>
-        <p className="admin-side-note">
-          <strong>A backup is not a website.</strong> It restores your content
-          into this browser. Customers still see the built-in catalog until the
-          site is connected to a real database.
+          This measures what is kept on <em>this device</em> — your cart,
+          wishlist and sign-in. Your products and slides are not in here; they
+          are in the database and are not limited by it.
         </p>
       </aside>
     </motion.div>

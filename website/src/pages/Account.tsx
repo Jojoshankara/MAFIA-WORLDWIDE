@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { formatPrice, useStore } from "../store/useStore";
 import { useToast } from "../components/Toast";
 import ProductCard from "../components/ProductCard";
+import { orderStatusLabel } from "../lib/orderStatus";
 
 export default function Account() {
   const session = useStore((s) => s.session);
@@ -17,10 +18,18 @@ export default function Account() {
   const navigate = useNavigate();
   const toast = useToast();
 
+  const loadMyOrders = useStore((s) => s.loadMyOrders);
+
   useEffect(() => {
     document.title = "Account — MAFIA WORLDWIDE";
     window.scrollTo(0, 0);
   }, []);
+
+  /* Orders come from the database, filtered by row level security to this
+     account. A guest is returned none, which is the fix for the leak. */
+  useEffect(() => {
+    void loadMyOrders();
+  }, [loadMyOrders, session?.email]);
 
   const viewed = useMemo(
     () =>
@@ -30,24 +39,12 @@ export default function Account() {
     [recentlyViewed, catalog]
   );
 
-  /* Only orders this account actually placed.
-     A guest order carries no account, and treating "no account" as "mine"
-     handed the previous shopper's name, phone and address to whoever signed
-     up next on the same browser. Accounts here are not email-verified, so
-     matching on the address typed at checkout would be no safer. */
-  const myOrders = useMemo(
-    () =>
-      session
-        ? orders.filter((o) => o.userEmail && o.userEmail === session.email)
-        : [],
-    [orders, session]
-  );
-
-  /* Shown so a guest order does not simply vanish without explanation. */
-  const guestOrdersOnThisDevice = useMemo(
-    () => orders.filter((o) => !o.userEmail).length,
-    [orders]
-  );
+  /* No client-side filtering. The database returns the orders whose
+     `user_id` is this account and nothing else — the previous version
+     matched on the email typed at checkout, which is not verified, so
+     anyone who knew an address could claim that order history. An order
+     placed while signed out carries no account and is not returned here. */
+  const myOrders = orders;
 
   /* ---------- signed out ---------- */
   if (!session) {
@@ -164,16 +161,9 @@ export default function Account() {
             <div className="empty-state" style={{ padding: "40px 0" }}>
               <div className="empty-sub">
                 No orders on this account yet.
-                {guestOrdersOnThisDevice > 0 && (
-                  <>
-                    <br />
-                    {guestOrdersOnThisDevice === 1
-                      ? "An order was placed on this device without signing in. "
-                      : `${guestOrdersOnThisDevice} orders were placed on this device without signing in. `}
-                    Those stay with the email used at checkout — quote the
-                    order number if you need help with one.
-                  </>
-                )}
+                <br />
+                Orders placed without signing in are not listed here — quote
+                the order number if you need help with one.
               </div>
               <Link
                 to="/shop/new"
@@ -208,7 +198,7 @@ export default function Account() {
                 </div>
                 <div className="receipt-row">
                   <span>Status</span>
-                  <span>Paid · preparing for dispatch</span>
+                  <span>{orderStatusLabel(order.status)}</span>
                 </div>
                 <div className="receipt-divider" />
                 {order.items.map((line) => (
@@ -269,8 +259,9 @@ export default function Account() {
             style={{ marginTop: 20, lineHeight: 1.6 }}
           >
             <span>
-              Your account, cart and wishlist live in this browser's local
-              storage — there is no server behind this build.
+              Your account and orders live on the shop's server, so they
+              follow you to any device you sign in on. Your cart, wishlist and
+              theme stay on this device.
             </span>
           </div>
         </aside>

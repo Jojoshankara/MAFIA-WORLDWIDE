@@ -63,7 +63,7 @@ export default function MediaPicker({
       setError(
         `${file.name} is ${formatBytes(file.size)} — keep ${noun} files under ${formatBytes(
           cap
-        )}. Media is stored in this browser, so large files fill it up fast.`
+        )}. Media is saved into the page itself, so every visitor downloads it — keep it small.`
       );
       return;
     }
@@ -250,7 +250,8 @@ export default function MediaPicker({
       <div className="field-help">
         {help ??
           "Images, video, GIFs, Lottie .json animations and .glb / .gltf 3D models."}{" "}
-        Uploads are stored in this browser — for anything large, host the file
+        Uploads are saved into the slide itself, so every visitor downloads
+        them with the page — for anything large, host the file
         and paste its link instead.
       </div>
     </div>

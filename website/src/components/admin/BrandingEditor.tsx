@@ -207,7 +207,8 @@ export default function BrandingEditor() {
         {error && <div className="field-error">{error}</div>}
 
         <p className="admin-side-note">
-          Assets are stored in this browser as data URLs, so keep them under
+          Assets are saved into the page as data URLs, which every visitor
+          downloads — so keep them under
           400KB. The logo keeps its existing sizing and theme inversion, and the
           favicon updates the browser tab immediately.
         </p>

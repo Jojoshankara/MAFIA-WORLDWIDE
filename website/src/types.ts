@@ -71,10 +71,24 @@ export interface OrderCustomer {
   };
 }
 
+/**
+ * Where an order has got to.
+ *
+ * `pending` is what checkout writes, and it is the honest answer: no money
+ * has been taken, because no payment processor is connected yet. Showing
+ * "Paid" there would be the shop lying to the customer.
+ */
+export type OrderStatus =
+  | "pending"
+  | "paid"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
+
+/** Kept only so an old backup file still parses. Accounts live in Supabase. */
 export interface Account {
   name: string;
   email: string;
-  /** SHA-256 of the password. Demo-grade only — see src/lib/hash.ts. */
   passwordHash: string;
   createdAt: string;
 }
@@ -99,6 +113,8 @@ export interface Order {
   tax: number;
   total: number;
   timestamp: string;
+  /** Absent on an order built locally before it reaches the database. */
+  status?: OrderStatus;
 }
 
 /* ---------------- Carousel ---------------- */

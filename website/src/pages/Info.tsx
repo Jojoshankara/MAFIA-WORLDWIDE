@@ -109,7 +109,7 @@ const CONTENT: Record<
     sections: [
       {
         title: "What is stored",
-        body: "Cart contents, wishlist, recently viewed pieces and your theme preference are saved to this browser's local storage.",
+        body: "Cart contents, wishlist, recently viewed pieces and your theme preference are saved to this browser's local storage and never leave your device. Your account, your orders and the delivery details you give at checkout are stored on our server so we can fulfil the order.",
       },
       {
         title: "What is not stored",

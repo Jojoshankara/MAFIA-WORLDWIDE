@@ -10,6 +10,8 @@ import CartNotificationDrawer from "./components/CartNotificationDrawer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import StorageWarning from "./components/StorageWarning";
 import { useStore } from "./store/useStore";
+import { supabaseConfigured } from "./lib/supabase";
+import { onAuthChange } from "./lib/authApi";
 
 import Home from "./pages/Home";
 import Collection from "./pages/Collection";
@@ -55,6 +57,17 @@ export default function App() {
   useEffect(() => {
     void loadRemote();
   }, [loadRemote]);
+
+  /* Supabase holds the session, so the app asks it rather than trusting a
+     copy of its own — and keeps listening, because signing out in another
+     tab should sign you out here too. */
+  const refreshSession = useStore((s) => s.refreshSession);
+  const setSession = useStore((s) => s.setSession);
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    void refreshSession();
+    return onAuthChange(setSession);
+  }, [refreshSession, setSession]);
 
   /* Owner-set favicon and document title, applied live. */
   useEffect(() => {

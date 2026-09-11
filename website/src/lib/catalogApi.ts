@@ -1,6 +1,7 @@
 import { requireSupabase, supabase } from "./supabase";
 import type {
   CarouselSettings,
+  Order,
   Category,
   Colourway,
   HeroSettings,
@@ -364,3 +365,186 @@ export function isUuid(value: string | null): value is string {
 }
 
 export { supabase };
+
+/* ---------- orders ---------- */
+
+/**
+ * Write an order and its lines.
+ *
+ * `user_id` is taken from the signed-in session and never from the email
+ * typed at checkout. Accounts are not verified at the address, so trusting
+ * the typed one would let anybody claim someone else's order history simply
+ * by knowing their address — the leak the audit found, rebuilt server-side.
+ */
+export async function placeOrder(order: Order): Promise<string> {
+  const db = requireSupabase();
+  const { data: auth } = await db.auth.getUser();
+
+  const { data, error } = await db
+    .from("orders")
+    .insert({
+      order_number: order.orderNumber,
+      user_id: auth.user?.id ?? null,
+      email: order.customer.email,
+      phone: order.customer.phone,
+      first_name: order.customer.firstName,
+      last_name: order.customer.lastName,
+      ship_address: order.customer.shipping.address,
+      ship_city: order.customer.shipping.city,
+      ship_state: order.customer.shipping.state || null,
+      ship_postal: order.customer.shipping.postal || null,
+      ship_country: order.customer.shipping.country,
+      payment_ref: order.paymentRef,
+      payment_method: order.paymentMethod,
+      // Deliberately not "paid": nothing has taken any money yet. Saying so
+      // in the database would be the shop lying to itself.
+      status: "pending",
+      subtotal_minor: toMinor(order.subtotal),
+      shipping_minor: toMinor(order.shipping),
+      discount_minor: toMinor(order.discount),
+      tax_minor: toMinor(order.tax),
+      total_minor: toMinor(order.total),
+    })
+    .select("id")
+    .single();
+
+  if (error) throw error;
+  const orderId = data.id as string;
+
+  if (order.items.length) {
+    const { error: lineErr } = await db.from("order_items").insert(
+      order.items.map((line) => ({
+        order_id: orderId,
+        product_id: isUuid(line.productId) ? line.productId : null,
+        name: line.name,
+        slug: line.slug,
+        size: line.size,
+        colour: line.colour,
+        img: line.img,
+        unit_price_minor: toMinor(line.price),
+        quantity: line.quantity,
+      }))
+    );
+    if (lineErr) throw lineErr;
+  }
+
+  return orderId;
+}
+
+/** Orders belonging to the signed-in customer. RLS returns nothing to a guest. */
+export async function fetchMyOrders(): Promise<Order[]> {
+  const { data, error } = await requireSupabase()
+    .from("orders")
+    .select("*, order_items(*)")
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+
+  return (data as Record<string, never>[]).map((row) => {
+    const r = row as unknown as {
+      order_number: string; email: string; phone: string | null;
+      first_name: string; last_name: string;
+      ship_address: string; ship_city: string; ship_state: string | null;
+      ship_postal: string | null; ship_country: string;
+      payment_ref: string | null; payment_method: string | null;
+      subtotal_minor: number; shipping_minor: number; discount_minor: number;
+      tax_minor: number; total_minor: number; created_at: string; status: string;
+      order_items: {
+        product_id: string | null; name: string; slug: string | null;
+        size: string; colour: string; img: string | null;
+        unit_price_minor: number; quantity: number;
+      }[];
+    };
+    return {
+      orderNumber: r.order_number,
+      userEmail: r.email,
+      paymentRef: r.payment_ref ?? "",
+      paymentMethod: r.payment_method ?? "",
+      customer: {
+        firstName: r.first_name,
+        lastName: r.last_name,
+        email: r.email,
+        phone: r.phone ?? "",
+        shipping: {
+          address: r.ship_address,
+          city: r.ship_city,
+          state: r.ship_state ?? "",
+          postal: r.ship_postal ?? "",
+          country: r.ship_country,
+        },
+      },
+      items: (r.order_items ?? []).map((l) => ({
+        id: `${l.product_id ?? l.slug}::${l.size}::${l.colour}`,
+        productId: l.product_id ?? "",
+        name: l.name,
+        slug: l.slug ?? "",
+        size: l.size,
+        colour: l.colour,
+        img: l.img,
+        price: toMajor(l.unit_price_minor),
+        quantity: l.quantity,
+      })),
+      subtotal: toMajor(r.subtotal_minor),
+      shipping: toMajor(r.shipping_minor),
+      discount: toMajor(r.discount_minor),
+      tax: toMajor(r.tax_minor),
+      total: toMajor(r.total_minor),
+      timestamp: r.created_at,
+      status: r.status as Order["status"],
+    };
+  });
+}
+
+/* ============================================================
+   RESTORING A BACKUP
+   A restore used to rewrite local state, which was the whole
+   shop when the whole shop lived in this browser. It is not
+   any more, so a restore that stopped there would look like it
+   worked and change nothing a customer could see.
+   ============================================================ */
+
+/**
+ * Write a backup's contents back into the database.
+ *
+ * Products are matched on slug: an existing one is updated, a new one is
+ * inserted. Products absent from the backup are deliberately **left alone**
+ * rather than deleted — orders reference products, and silently removing
+ * stock because it postdates the backup file would be a worse surprise than
+ * leaving it. Slides and settings are replaced wholesale, which is what the
+ * owner means by restoring them.
+ *
+ * Returns a short account of what happened, for the confirmation message.
+ */
+export async function restoreToDatabase(payload: {
+  catalog: Product[];
+  slides: Slide[];
+  settings: SiteSettings;
+}): Promise<{ updated: number; inserted: number }> {
+  const db = requireSupabase();
+
+  const { data: existing, error } = await db.from("products").select("id, slug");
+  if (error) throw error;
+
+  const bySlug = new Map(
+    (existing as { id: string; slug: string }[]).map((r) => [r.slug, r.id])
+  );
+
+  let updated = 0;
+  let inserted = 0;
+  for (const product of payload.catalog) {
+    const id = bySlug.get(product.slug);
+    if (id) {
+      await updateProduct(id, product);
+      await replaceColourways(id, product.colours);
+      updated++;
+    } else {
+      await insertProduct(product);
+      inserted++;
+    }
+  }
+
+  await saveSettings(payload.settings);
+  await replaceSlides(payload.slides);
+
+  return { updated, inserted };
+}

@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type {
-  Account,
   CarouselSettings,
   HeroSettings,
   ImageAdjust,
@@ -17,17 +16,46 @@ import { isPlainSlide, slideForProduct } from "../lib/slides";
 import { BRAND } from "../config/brand";
 import { SEED_PRODUCTS, primaryImage } from "../data/products";
 import { DEFAULT_CAROUSEL, DEFAULT_HERO, safeCarousel } from "../config/hero";
-import { sha256 } from "../lib/hash";
+import * as auth from "../lib/authApi";
 import { safeStorage } from "../lib/safeStorage";
 import { supabaseConfigured } from "../lib/supabase";
-import { fetchCatalog, fetchSettings, fetchSlides } from "../lib/catalogApi";
 import {
-  OWNER_EMAIL,
-  OWNER_NAME,
-  OWNER_PASSCODE,
-} from "../config/admin";
+  deleteProduct as apiDeleteProduct,
+  fetchCatalog,
+  fetchSettings,
+  fetchSlides,
+  fetchMyOrders,
+  insertProduct as apiInsertProduct,
+  placeOrder as apiPlaceOrder,
+  restoreToDatabase,
+  replaceSlides as apiReplaceSlides,
+  saveSettings as apiSaveSettings,
+  updateProduct as apiUpdateProduct,
+} from "../lib/catalogApi";
 
 export type Theme = "light" | "dark";
+
+/* The carousel and the branding fields save as you type. Sending each
+   keystroke would mean a write per character, so the trailing edge wins:
+   the last change in a burst is the one that reaches Postgres. */
+const WRITE_DEBOUNCE_MS = 700;
+const pendingWrites = new Map<string, ReturnType<typeof setTimeout>>();
+
+function debounceWrite(key: string, run: () => Promise<void>) {
+  const existing = pendingWrites.get(key);
+  if (existing) clearTimeout(existing);
+  pendingWrites.set(
+    key,
+    setTimeout(() => {
+      pendingWrites.delete(key);
+      void run().catch((err) => {
+        // Surfaced rather than swallowed: a refused write means the owner is
+        // looking at something the database did not accept.
+        console.error(`[store] could not save ${key}`, err);
+      });
+    }, WRITE_DEBOUNCE_MS)
+  );
+}
 
 // >>> EDIT: discount codes. "percent" takes % off, "flat" gives free shipping.
 const PROMO_CODES: Record<string, { type: "percent" | "flat"; value: number }> = {
@@ -94,15 +122,23 @@ interface StoreState {
   resetSlides: () => void;
   /** Add slides for any catalog product that has none. */
   syncSlidesWithCatalog: () => number;
+  /** Write the whole carousel back. Slides are edited as an ordered list,
+      so they are replaced wholesale rather than diffed. */
+  persistSlides: () => Promise<void>;
+  /** Write the settings row back. */
+  persistSettings: () => Promise<void>;
 
   /* ---- backup / restore ---- */
+  /**
+   * Restores a backup into the database, then reloads from it. Rejects if the
+   * write fails, so the panel can say so rather than showing a local copy of
+   * data the shop never received.
+   */
   restoreBackup: (payload: {
     catalog: Product[];
     slides: Slide[];
     settings: SiteSettings;
-    orders: Order[];
-    accounts?: Account[];
-  }) => void;
+  }) => Promise<{ updated: number; inserted: number }>;
 
   /* ---- site copy & assets ---- */
   settings: SiteSettings;
@@ -164,20 +200,26 @@ interface StoreState {
 
   /* ---- orders ---- */
   orders: Order[];
-  addOrder: (order: Order) => void;
+  addOrder: (order: Order) => Promise<void>;
+  /** The signed-in customer's own orders. A guest gets none: RLS says so. */
+  loadMyOrders: () => Promise<void>;
   lastOrder: Order | null;
 
-  /* ---- accounts & session ---- */
-  accounts: Account[];
+  /* ---- session ----
+     Accounts themselves are gone from here: Supabase Auth holds the
+     credentials, and this keeps only who is currently signed in. */
   session: SessionUser | null;
+  /** Adopt whatever session Supabase already has, on boot and on change. */
+  setSession: (session: SessionUser | null) => void;
+  refreshSession: () => Promise<void>;
   signUp: (
     name: string,
     email: string,
     password: string
   ) => Promise<string | null>;
   signIn: (email: string, password: string) => Promise<string | null>;
-  ownerSignIn: (email: string, passcode: string) => string | null;
-  signOut: () => void;
+  ownerSignIn: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
 }
 
 /** The subset of state written to localStorage. */
@@ -193,7 +235,6 @@ type PersistedSlice = Pick<
   | "promo"
   | "orders"
   | "lastOrder"
-  | "accounts"
   | "session"
 >;
 
@@ -243,17 +284,45 @@ export const useStore = create<StoreState>()(
 
       /* ---------- catalog ---------- */
       catalog: SEED_PRODUCTS,
-      addProduct: (product) =>
+      /* Writes reach Postgres first and update the screen from what came
+         back, so the id, slug and anything the database normalised are the
+         real ones rather than a guess made here. Without a database the
+         edit stays local, which is what the packaged demo does. */
+      addProduct: async (product) => {
+        if (!supabaseConfigured) {
+          set((s) => ({
+            catalog: [product, ...s.catalog],
+            slides: [...s.slides, slideForProduct(product)],
+          }));
+          return;
+        }
+        const saved = await apiInsertProduct(product);
         set((s) => ({
-          catalog: [product, ...s.catalog],
+          catalog: [saved, ...s.catalog],
           // New stock appears in the carousel automatically.
-          slides: [...s.slides, slideForProduct(product)],
-        })),
-      updateProduct: (id, patch) =>
+          slides: [...s.slides, slideForProduct(saved)],
+        }));
+        await get().persistSlides();
+      },
+      updateProduct: async (id, patch) => {
+        /* Applied locally at once so the panel stays responsive, then sent.
+           A rejected write refetches rather than leaving the screen showing
+           something the database never accepted. */
         set((s) => ({
           catalog: s.catalog.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-        })),
-      removeProduct: (id) =>
+        }));
+        if (!supabaseConfigured) return;
+        try {
+          await apiUpdateProduct(id, patch);
+        } catch (err) {
+          await get().loadRemote();
+          throw err;
+        }
+      },
+      removeProduct: async (id) => {
+        /* The database first: if it refuses, nothing should disappear from
+           the screen as though it had worked. */
+        if (supabaseConfigured) await apiDeleteProduct(id);
         set((s) => ({
           catalog: s.catalog.filter((p) => p.id !== id),
           // drop any dangling references so the cart/wishlist stay coherent
@@ -266,18 +335,27 @@ export const useStore = create<StoreState>()(
           slides: s.slides
             .filter((sl) => !(sl.productId === id && isPlainSlide(sl)))
             .map((sl) => (sl.productId === id ? { ...sl, productId: null } : sl)),
-        })),
+        }));
+        if (supabaseConfigured) await get().persistSlides();
+      },
       resetCatalog: () => set({ catalog: SEED_PRODUCTS }),
 
       /* ---------- carousel ---------- */
       slides: seedSlides(),
-      addSlide: (slide) => set((s) => ({ slides: [...s.slides, slide] })),
-      updateSlide: (id, patch) =>
+      addSlide: (slide) => {
+        set((s) => ({ slides: [...s.slides, slide] }));
+        debounceWrite("slides", () => get().persistSlides());
+      },
+      updateSlide: (id, patch) => {
         set((s) => ({
           slides: s.slides.map((sl) => (sl.id === id ? { ...sl, ...patch } : sl)),
-        })),
-      removeSlide: (id) =>
-        set((s) => ({ slides: s.slides.filter((sl) => sl.id !== id) })),
+        }));
+        debounceWrite("slides", () => get().persistSlides());
+      },
+      removeSlide: (id) => {
+        set((s) => ({ slides: s.slides.filter((sl) => sl.id !== id) }));
+        debounceWrite("slides", () => get().persistSlides());
+      },
       moveSlide: (id, direction) =>
         set((s) => {
           const slides = [...s.slides];
@@ -285,50 +363,68 @@ export const useStore = create<StoreState>()(
           const j = i + direction;
           if (i < 0 || j < 0 || j >= slides.length) return {};
           [slides[i], slides[j]] = [slides[j], slides[i]];
+          debounceWrite("slides", () => get().persistSlides());
           return { slides };
         }),
-      resetSlides: () => set({ slides: seedSlides() }),
+      resetSlides: () => {
+        set({ slides: seedSlides() });
+        debounceWrite("slides", () => get().persistSlides());
+      },
+
+      persistSlides: async () => {
+        if (!supabaseConfigured) return;
+        await apiReplaceSlides(get().slides);
+      },
+
+      persistSettings: async () => {
+        if (!supabaseConfigured) return;
+        await apiSaveSettings(get().settings);
+      },
       syncSlidesWithCatalog: () => {
         const { catalog, slides } = get();
         const linked = new Set(slides.map((s) => s.productId).filter(Boolean));
         const missing = catalog.filter((p) => !linked.has(p.id));
         if (missing.length === 0) return 0;
         set({ slides: [...slides, ...missing.map(slideForProduct)] });
+        debounceWrite("slides", () => get().persistSlides());
         return missing.length;
       },
 
       /* ---------- backup / restore ---------- */
-      restoreBackup: (payload) =>
-        set((s) => ({
+      restoreBackup: async (payload) => {
+        const settings: SiteSettings = {
+          ...DEFAULT_SETTINGS,
+          ...payload.settings,
+          hero: { ...DEFAULT_HERO, ...(payload.settings?.hero ?? {}) },
+          heroDraft: payload.settings?.heroDraft ?? null,
+          carousel: safeCarousel({
+            ...DEFAULT_CAROUSEL,
+            ...(payload.settings?.carousel ?? {}),
+          }),
+          // A restored backup is applied, not left pending.
+          carouselDraft: null,
+        };
+
+        const result = await restoreToDatabase({
           catalog: payload.catalog,
           slides: payload.slides,
-          // Merge over defaults so a backup made before a new setting existed
-          // does not leave that setting undefined.
-          settings: {
-            ...DEFAULT_SETTINGS,
-            ...payload.settings,
-            hero: { ...DEFAULT_HERO, ...(payload.settings?.hero ?? {}) },
-            heroDraft: payload.settings?.heroDraft ?? null,
-            carousel: safeCarousel({
-              ...DEFAULT_CAROUSEL,
-              ...(payload.settings?.carousel ?? {}),
-            }),
-            // A restored backup is applied, not left pending.
-            carouselDraft: null,
-          },
-          orders: payload.orders,
-          accounts: payload.accounts ?? s.accounts,
-          // A restored catalog invalidates anything referencing old products.
-          cart: [],
-          wishlist: [],
-          recentlyViewed: [],
-          lastOrder: null,
-        })),
+          settings,
+        });
+
+        // A restored catalog invalidates anything referencing old products.
+        set({ cart: [], wishlist: [], recentlyViewed: [], lastOrder: null });
+        // Read it back rather than trusting the file: what the shop shows
+        // should be what the database actually accepted.
+        await get().loadRemote();
+        return result;
+      },
 
       /* ---------- site copy & assets ---------- */
       settings: DEFAULT_SETTINGS,
-      updateSettings: (patch) =>
-        set((s) => ({ settings: { ...s.settings, ...patch } })),
+      updateSettings: (patch) => {
+        set((s) => ({ settings: { ...s.settings, ...patch } }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
       setImageAdjust: (path, adjust) =>
         set((s) => {
           const next = { ...(s.settings.imageAdjust ?? {}) };
@@ -348,14 +444,18 @@ export const useStore = create<StoreState>()(
             heroDraft: { ...(s.settings.heroDraft ?? s.settings.hero), ...patch },
           },
         })),
-      publishHero: () =>
+      publishHero: () => {
         set((s) => ({
           settings: {
             ...s.settings,
             hero: s.settings.heroDraft ?? s.settings.hero,
             heroDraft: null,
           },
-        })),
+        }));
+        /* Publishing is the deliberate act, so it goes straight away rather
+           than waiting out a debounce the owner cannot see. */
+        void get().persistSettings();
+      },
       discardHeroDraft: () =>
         set((s) => ({ settings: { ...s.settings, heroDraft: null } })),
       resetHero: () =>
@@ -376,14 +476,16 @@ export const useStore = create<StoreState>()(
             }),
           },
         })),
-      applyCarousel: () =>
+      applyCarousel: () => {
         set((s) => ({
           settings: {
             ...s.settings,
             carousel: s.settings.carouselDraft ?? s.settings.carousel,
             carouselDraft: null,
           },
-        })),
+        }));
+        void get().persistSettings();
+      },
       discardCarouselDraft: () =>
         set((s) => ({ settings: { ...s.settings, carouselDraft: null } })),
       resetCarousel: () =>
@@ -469,7 +571,23 @@ export const useStore = create<StoreState>()(
       /* ---------- orders ---------- */
       orders: [],
       lastOrder: null,
-      addOrder: (order) =>
+      loadMyOrders: async () => {
+        if (!supabaseConfigured || !get().session) {
+          set({ orders: [] });
+          return;
+        }
+        try {
+          set({ orders: await fetchMyOrders() });
+        } catch {
+          set({ orders: [] });
+        }
+      },
+
+      addOrder: async (order) => {
+        /* Recorded server-side first. Until this succeeded, a completed
+           checkout existed only in the shopper's own browser and the shop
+           had no idea a sale had happened. */
+        if (supabaseConfigured) await apiPlaceOrder(order);
         set((s) => {
           // decrement stock so the owner's inventory reflects what sold
           const catalog = s.catalog.map((p) => {
@@ -479,60 +597,56 @@ export const useStore = create<StoreState>()(
             return sold ? { ...p, stock: Math.max(p.stock - sold, 0) } : p;
           });
           return { orders: [order, ...s.orders], lastOrder: order, catalog };
-        }),
+        });
+        /* Stock was decremented locally for the confirmation screen; the
+           real figure comes back from the database. */
+        if (supabaseConfigured) void get().loadRemote();
+      },
 
-      /* ---------- accounts & session ---------- */
-      accounts: [],
+      /* ---------- session ---------- */
       session: null,
 
-      signUp: async (name, email, password) => {
-        const clean = email.trim().toLowerCase();
-        if (!name.trim()) return "Enter your name";
-        if (!/^\S+@\S+\.\S+$/.test(clean)) return "Enter a valid email address";
-        if (password.length < 8) return "Password must be at least 8 characters";
-        if (clean === OWNER_EMAIL.toLowerCase())
-          return "That address is reserved";
-        if (get().accounts.some((a) => a.email === clean))
-          return "An account with that email already exists";
+      setSession: (session) => set({ session }),
 
-        const account: Account = {
-          name: name.trim(),
-          email: clean,
-          passwordHash: await sha256(password),
-          createdAt: new Date().toISOString(),
-        };
-        set((s) => ({
-          accounts: [...s.accounts, account],
-          session: { name: account.name, email: account.email, role: "customer" },
-        }));
+      refreshSession: async () => {
+        if (!supabaseConfigured) return;
+        try {
+          set({ session: await auth.currentSession() });
+        } catch {
+          set({ session: null });
+        }
+      },
+
+      /* These no longer hash anything or compare a passcode. The password
+         goes straight to Supabase Auth and never touches this code. */
+      signUp: async (name, email, password) => {
+        const problem = await auth.signUp(name, email, password);
+        if (problem) return problem;
+        await get().refreshSession();
         return null;
       },
 
       signIn: async (email, password) => {
-        const clean = email.trim().toLowerCase();
-        const account = get().accounts.find((a) => a.email === clean);
-        const hash = await sha256(password);
-        if (!account || account.passwordHash !== hash)
-          return "Email or password is incorrect";
-        set({
-          session: { name: account.name, email: account.email, role: "customer" },
-        });
+        const problem = await auth.signIn(email, password);
+        if (problem) return problem;
+        await get().refreshSession();
         return null;
       },
 
-      ownerSignIn: (email, passcode) => {
-        if (
-          email.trim().toLowerCase() !== OWNER_EMAIL.toLowerCase() ||
-          passcode !== OWNER_PASSCODE
-        )
-          return "Owner email or passcode is incorrect";
-        set({
-          session: { name: OWNER_NAME, email: OWNER_EMAIL, role: "owner" },
-        });
+      /* Owner access is a row in `admins`, checked by the database. Signing
+         in with an account that lacks it leaves you a customer — there is no
+         separate owner credential to leak any more. */
+      ownerSignIn: async (email, password) => {
+        const problem = await auth.ownerSignIn(email, password);
+        if (problem) return problem;
+        await get().refreshSession();
         return null;
       },
 
-      signOut: () => set({ session: null }),
+      signOut: async () => {
+        await auth.signOut();
+        set({ session: null });
+      },
     }),
     {
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
@@ -703,7 +817,6 @@ export const useStore = create<StoreState>()(
             cart: [],
             wishlist: [],
             recentlyViewed: [],
-            accounts: old.accounts ?? [],
             orders: old.orders ?? [],
             session: old.session ?? null,
             lastOrder: null,

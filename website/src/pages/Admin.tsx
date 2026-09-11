@@ -81,6 +81,13 @@ export default function Admin() {
   const session = useStore((s) => s.session);
   const catalog = useStore((s) => s.catalog);
   const orders = useStore((s) => s.orders);
+  const loadMyOrders = useStore((s) => s.loadMyOrders);
+
+  /* Orders live in the database now. An owner is returned every one of them
+     by the same policy that returns a customer only their own. */
+  useEffect(() => {
+    void loadMyOrders();
+  }, [loadMyOrders]);
   const slides = useStore((s) => s.slides);
   /* Marks the Hero and Carousel tabs when changes are waiting to go live. */
   const heroDraftPending = useStore((s) => s.settings.heroDraft !== null);
@@ -143,7 +150,7 @@ export default function Admin() {
     if (!file) return;
     if (file.size > MAX_IMAGE_BYTES) {
       setDraftError(
-        `Image is ${(file.size / 1_000_000).toFixed(1)}MB — keep it under 1.2MB, it is stored in this browser.`
+        `Image is ${(file.size / 1_000_000).toFixed(1)}MB — keep it under 1.2MB — every visitor downloads it with the page.`
       );
       return;
     }
@@ -530,7 +537,7 @@ export default function Admin() {
           {catalog.length > 0 && (
             <div className="admin-note">
               Price, stock and category save as you type. Removing a piece also
-              clears it from every cart and wishlist in this browser.
+              clears it from the shop for everybody.
               <button
                 className="link-btn"
                 style={{ marginLeft: 12 }}
@@ -765,8 +772,8 @@ export default function Admin() {
             )}
             <p className="admin-side-note">
               Optional. With no image the piece shows the typographic placeholder
-              used across the runway. Images are stored in this browser, so keep
-              them under 1.2MB.
+              used across the runway. Images are saved into the page itself,
+              which every visitor downloads, so keep them under 1.2MB.
             </p>
           </aside>
         </motion.form>
@@ -793,8 +800,8 @@ export default function Admin() {
             <div className="empty-state">
               <div className="empty-title">No orders yet</div>
               <div className="empty-sub">
-                Orders placed through checkout in this browser appear here, and
-                stock is decremented automatically.
+                Orders placed through checkout appear here, wherever the
+                customer bought from. Stock is decremented automatically.
               </div>
             </div>
           ) : (
@@ -872,9 +879,9 @@ export default function Admin() {
       })()}
 
       <div className="auth-note" style={{ marginTop: 40 }}>
-        Everything here is stored in this browser's local storage. There is no
-        server, so the catalog you edit is visible only on this device and is
-        lost if site data is cleared. Categories shown to shoppers:{" "}
+        Everything here is saved to the shop's database, so an edit made on
+        this screen is what every visitor sees, on any device. Categories shown
+        to shoppers:{" "}
         {CATEGORIES.map((c) => c.label).join(", ")}.
       </div>
     </div>

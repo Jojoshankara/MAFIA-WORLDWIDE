@@ -169,11 +169,25 @@ export default function Checkout() {
         total: totals.total,
         timestamp: new Date().toISOString(),
       };
-      addOrder(order);
-      if (buyNowMode) setBuyNow(null);
-      else clearCart();
-      setProcessing(false);
-      navigate("/confirmation");
+      void (async () => {
+        try {
+          await addOrder(order);
+        } catch (err) {
+          /* Better to say the order did not go through than to show a
+             confirmation for a sale the shop has no record of. */
+          setProcessing(false);
+          toast(
+            err instanceof Error && err.message
+              ? `Order not placed: ${err.message}`
+              : "Order not placed — please try again."
+          );
+          return;
+        }
+        if (buyNowMode) setBuyNow(null);
+        else clearCart();
+        setProcessing(false);
+        navigate("/confirmation");
+      })();
     }, 1400);
   };
 
