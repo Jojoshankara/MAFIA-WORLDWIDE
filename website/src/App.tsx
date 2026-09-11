@@ -50,7 +50,7 @@ export default function App() {
 
   /* Owner-set favicon and document title, applied live. */
   useEffect(() => {
-    const href = settings.favicon ?? "/mafia-logo.svg";
+    const href = settings.favicon ?? "/favicon-32.png";
     let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!link) {
       link = document.createElement("link");

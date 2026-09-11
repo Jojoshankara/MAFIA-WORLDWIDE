@@ -31,8 +31,12 @@
   --btn-bg: #000000;
   --btn-text: #ffffff;
   --dim-opacity: 0.7;
-  --logo-filter: invert(0);
-  --logo-blend: multiply;
+  /* The mark is a chrome render, near-white where it catches the light, so
+     untreated it sits at 1.87:1 against a white header — well under the 3:1
+     a meaningful graphic needs. Dimming it to 0.68 brings it to about 4:1
+     and reads as brushed metal rather than a black silhouette. */
+  --logo-filter: brightness(0.68);
+  --logo-blend: normal;
   --watch-blend: multiply;
   --hairline: rgba(0, 0, 0, 0.1);
   --hairline-soft: rgba(0, 0, 0, 0.05);
@@ -58,8 +62,9 @@ html[data-theme="dark"] {
   --btn-bg: #ffffff;
   --btn-text: #000000;
   --dim-opacity: 0.4;
-  --logo-filter: invert(1);
-  --logo-blend: screen;
+  /* On the dark header the same chrome already measures 10.6:1. Left alone. */
+  --logo-filter: none;
+  --logo-blend: normal;
   --watch-blend: normal;
   --hairline: rgba(255, 255, 255, 0.1);
   --hairline-soft: rgba(255, 255, 255, 0.05);
@@ -155,8 +160,11 @@ button {
   height: 44px;
   width: auto;
   display: block;
+  /* No invert and no blend: both existed for a flat single-colour SVG.
+     Inverting a chrome render turns the silver into a muddy negative, and
+     `multiply` on a light header very nearly erases it, because the metal is
+     almost white. What is left is a per-theme brightness — see the token. */
   filter: var(--logo-filter);
-  mix-blend-mode: var(--logo-blend);
   transition: filter 0.3s ease;
 }
 
@@ -3024,6 +3032,7 @@ button.colour-dot.active {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  /* Matches .brand-logo, so the preview shows the owner what visitors see. */
   filter: var(--logo-filter);
 }
 

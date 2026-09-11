@@ -150,7 +150,7 @@ export default function BrandingEditor() {
         <div className="asset-block">
           <span className="stat-label">Logo</span>
           <div className="asset-preview">
-            <img src={settings.logo ?? "/mafia-logo.svg"} alt="Logo preview" />
+            <img src={settings.logo ?? "/mafia-mark.png"} alt="Logo preview" />
           </div>
           <input
             ref={logoRef}
@@ -178,7 +178,7 @@ export default function BrandingEditor() {
           <span className="stat-label">Favicon</span>
           <div className="asset-preview small">
             <img
-              src={settings.favicon ?? "/mafia-logo.svg"}
+              src={settings.favicon ?? "/favicon-32.png"}
               alt="Favicon preview"
             />
           </div>

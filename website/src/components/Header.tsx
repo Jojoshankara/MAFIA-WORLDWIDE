@@ -29,7 +29,7 @@ export default function Header({ floating }: { floating: boolean }) {
     >
       <Link to="/" aria-label={`${settings.brandName} — home`}>
         <img
-          src={settings.logo ?? "/mafia-logo.svg"}
+          src={settings.logo ?? "/mafia-mark.png"}
           alt={settings.brandName}
           className="brand-logo"
         />
