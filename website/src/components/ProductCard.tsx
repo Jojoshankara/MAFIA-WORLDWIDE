@@ -7,12 +7,27 @@ import { HeartIcon } from "./Icons";
 import GarmentSwatch, { ColourDots } from "./GarmentSwatch";
 import ProductImage from "./ProductImage";
 
+/**
+ * A product tile.
+ *
+ * Two variants, one component — the showcase needed a quieter card, and a
+ * second component would have meant two places to keep in step every time
+ * the catalogue shape changes.
+ *
+ *   "default"  the shop card: badges, wishlist, quick add, colourways.
+ *              Used by the wishlist and the account page.
+ *   "showcase" product first: the image, the name, the price, nothing else.
+ *              Everything stripped from it is still one tap away on the
+ *              product page, which is where those decisions belong.
+ */
 export default function ProductCard({
   product,
   index = 0,
+  variant = "default",
 }: {
   product: Product;
   index?: number;
+  variant?: "default" | "showcase";
 }) {
   const wishlist = useStore((s) => s.wishlist);
   const toggleWishlist = useStore((s) => s.toggleWishlist);
@@ -21,6 +36,42 @@ export default function ProductCard({
   const wished = wishlist.includes(product.id);
   const backShot = product.colours[0]?.images?.[1];
   const onSale = !!product.compareAt && product.compareAt > product.price;
+  const showcase = variant === "showcase";
+
+  if (showcase) {
+    return (
+      <motion.article
+        className="product-card showcase"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        /* A fade only, and a short one. A staggered rise down a long grid
+           reads as a portfolio; the products should simply be there. */
+        transition={{ duration: 0.35, delay: Math.min(index * 0.025, 0.2) }}
+      >
+        <Link
+          to={`/product/${product.slug}`}
+          className="showcase-link"
+          aria-label={product.name}
+        >
+          <div className="product-card-media">
+            <GarmentSwatch product={product} size="card" />
+            {/* The artwork is usually on the back of these pieces, so the
+                second shot is worth a hover where one exists. */}
+            {backShot && (
+              <ProductImage className="product-card-back" src={backShot} />
+            )}
+          </div>
+
+          <div className="showcase-info">
+            <span className="showcase-name">{product.name}</span>
+            <span className="showcase-price">
+              {product.stock === 0 ? "Sold out" : formatPrice(product.price)}
+            </span>
+          </div>
+        </Link>
+      </motion.article>
+    );
+  }
 
   return (
     <motion.article

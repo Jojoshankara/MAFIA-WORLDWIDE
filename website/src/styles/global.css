@@ -4887,3 +4887,285 @@ button.colour-dot.active {
   padding: 12px;
   margin-top: 10px;
 }
+
+/* ==========================================
+   32. SHOWCASE
+   The apparel grid. Deliberately almost no UI:
+   a category line, then the clothes.
+   ========================================== */
+.showcase {
+  /* Wide, because the point is to give the garments room — but not edge to
+     edge on a large monitor, where a row of tiny tiles reads as a catalogue
+     rather than a collection. */
+  /* width:100% is load-bearing, not belt-and-braces. This sits inside a
+     column flex container, and on a flex item an auto cross-axis margin
+     beats align-self: stretch — so `margin: 0 auto` alone made the section
+     shrink to fit its contents, and the grid had no width to expand into.
+     Same reason .page-inner declares it. */
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 var(--showcase-pad, 40px) 100px;
+  --showcase-pad: 40px;
+  --showcase-gap: 48px;
+}
+
+/* ---- category line ---- */
+.showcase-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding: 40px 0 44px;
+}
+
+.showcase-tab {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--text-color);
+  /* The unselected state is the quiet one; selection is simply full strength
+     plus a hairline. No pill, no fill, no box. */
+  opacity: 0.4;
+  padding-bottom: 4px;
+  border-bottom: 1px solid transparent;
+  transition: opacity 0.25s ease, border-color 0.25s ease;
+}
+
+.showcase-tab:hover {
+  opacity: 0.75;
+}
+
+.showcase-tab.active {
+  opacity: 1;
+  border-bottom-color: var(--text-color);
+}
+
+.showcase-tab:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 4px;
+  opacity: 1;
+}
+
+/* ---- the grid ---- */
+.showcase-grid {
+  display: grid;
+  /* auto-fill against a minimum, so the column count follows the window
+     instead of being declared per breakpoint. Wide screens get more
+     garments; narrow ones get fewer, and neither needs its own rule. */
+  /* A high minimum buys large product presentation: at 1440 this lands on
+     three columns of roughly 420px rather than four cramped ones. */
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--showcase-gap);
+}
+
+.showcase .product-card.showcase {
+  /* No border, no shadow, no radius. The garment is the object. */
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.showcase-link {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: inherit;
+}
+
+.showcase-link:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 6px;
+}
+
+/* One ratio for every tile, so the row aligns whatever shape the source
+   photograph happens to be. The image is fitted inside it, never cropped. */
+.showcase .product-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  height: auto;
+  overflow: hidden;
+  background: var(--fill-color);
+}
+
+.showcase .product-card-media img,
+.showcase .product-card-media svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.showcase .product-card:hover .product-card-media img,
+.showcase .product-card:hover .product-card-media svg {
+  transform: scale(1.03);
+}
+
+/* The back of the garment, where a second shot exists. */
+.showcase .product-card-back {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.showcase .product-card:hover .product-card-back {
+  opacity: 1;
+}
+
+/* ---- the two lines under each piece ---- */
+.showcase-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.showcase-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  line-height: 1.35;
+  /* Long names wrap onto a second line rather than being clipped. */
+  overflow-wrap: anywhere;
+}
+
+.showcase-price {
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- show more ---- */
+.showcase-more {
+  display: flex;
+  justify-content: center;
+  padding-top: 72px;
+}
+
+.showcase-more button {
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--text-color);
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  padding: 0 2px 6px;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.25s ease;
+}
+
+.showcase-more button:hover {
+  opacity: 1;
+}
+
+.showcase-more button:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 6px;
+}
+
+.showcase-count {
+  text-align: center;
+  padding-top: 72px;
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  opacity: 0.3;
+}
+
+/* ---- empty ---- */
+.showcase-empty {
+  padding: 100px 0;
+  text-align: center;
+  font-size: 13px;
+}
+
+.showcase-empty p {
+  opacity: 0.55;
+  margin: 0 0 14px;
+}
+
+.showcase-empty a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+/* ---- responsive ----
+   Only the things auto-fill cannot work out for itself: the page margin,
+   the gutter, and the point below which two columns stop being sensible. */
+@media (max-width: 1100px) {
+  .showcase {
+    --showcase-pad: 30px;
+    --showcase-gap: 34px;
+  }
+  .showcase-grid {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .showcase {
+    --showcase-pad: 20px;
+    --showcase-gap: 22px;
+  }
+  .showcase-nav {
+    /* Tight enough that four collections still sit on one line at 375px,
+       wide enough that two touch targets never abut. Wrapping is the
+       fallback if a fifth is ever added — never a sideways scroll. */
+    gap: 14px;
+    /* Trimmed to pay for the taller tabs below, so the rhythm is unchanged. */
+    padding: 10px 0 22px;
+  }
+  /* The line stays visually thin, but the touch area is a proper 44px.
+     Reading it and hitting it are different requirements. */
+  .showcase-tab {
+    padding: 16px 3px 12px;
+  }
+  /* Two up on a phone: one per row would make the page endless, which is
+     the opposite of the point. */
+  .showcase-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .showcase-link {
+    gap: 11px;
+  }
+  .showcase-name,
+  .showcase-price {
+    font-size: 10.5px;
+    letter-spacing: 0.7px;
+  }
+  .showcase-more {
+    padding-top: 46px;
+  }
+}
+
+/* Touch devices have no hover, so the back shot would never be reachable and
+   a scale that never triggers is only a repaint waiting to happen. */
+@media (hover: none) {
+  .showcase .product-card-back {
+    display: none;
+  }
+  .showcase .product-card:hover .product-card-media img,
+  .showcase .product-card:hover .product-card-media svg {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase .product-card-media img,
+  .showcase .product-card-media svg,
+  .showcase .product-card-back {
+    transition: none;
+  }
+}

@@ -1,102 +1,72 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { CATEGORIES, filterByCategory, visibleCategories } from "../data/products";
 import ProductCard from "../components/ProductCard";
-import Carousel from "../components/Carousel";
 import { useStore } from "../store/useStore";
 
-type SortKey = "featured" | "price-asc" | "price-desc" | "name";
+/* ============================================================
+   THE SHOWCASE
+   A room with the clothes in it, and as little else as possible.
 
-const SORTS: { key: SortKey; label: string }[] = [
-  { key: "featured", label: "Featured" },
-  { key: "price-asc", label: "Price: Low to High" },
-  { key: "price-desc", label: "Price: High to Low" },
-  { key: "name", label: "A–Z" },
-];
+   What used to sit above the grid — breadcrumbs, a sort menu, a
+   price filter, an in-stock toggle, a full-width carousel — has
+   gone. None of it was helping anyone choose a garment, and all
+   of it stood between the visitor and the thing they came for.
+   The carousel still runs on the home page, where a hero belongs.
+   ============================================================ */
+
+/**
+ * Shown before the grid asks anyone to scroll for more.
+ *
+ * Enough that a full catalogue reads as a collection rather than a teaser,
+ * and few enough that the page does not become a mile of scrolling. The
+ * button only appears when there is genuinely more behind it.
+ */
+const PAGE_SIZE = 12;
 
 export default function Collection() {
   const { category = "all" } = useParams();
-  const [sort, setSort] = useState<SortKey>("featured");
-  const [maxPrice, setMaxPrice] = useState<number | null>(null);
-  const [onlyInStock, setOnlyInStock] = useState(false);
+  const catalog = useStore((s) => s.catalog);
+
+  /* Straight from the owner's catalogue — add, edit or remove a piece in the
+     admin panel and it lands here with no further wiring. */
+  const navCategories = visibleCategories(catalog);
 
   const label =
     category === "all"
-      ? "All Products"
+      ? "All"
       : CATEGORIES.find((c) => c.slug === category)?.label ?? category;
+
+  const products = useMemo(
+    () => filterByCategory(catalog, category),
+    [catalog, category]
+  );
+
+  const [shown, setShown] = useState(PAGE_SIZE);
 
   useEffect(() => {
     document.title = `${label} — MAFIA WORLDWIDE`;
     window.scrollTo(0, 0);
   }, [label]);
 
-  const catalog = useStore((s) => s.catalog);
-  const navCategories = visibleCategories(catalog);
-  const settings = useStore((s) => s.settings);
-  const session = useStore((s) => s.session);
-  const [params] = useSearchParams();
+  /* Changing category starts the grid again rather than carrying over a
+     scroll position that no longer means anything. */
+  useEffect(() => {
+    setShown(PAGE_SIZE);
+  }, [category]);
 
-  /* Owner-only preview of unapplied carousel settings. Gated on the session
-     so a shared link can never show a customer work in progress. */
-  const previewingCarousel =
-    params.get("preview") === "carousel" && session?.role === "owner";
-  const carouselDraft = settings.carouselDraft;
-
-  const products = useMemo(() => {
-    let list = filterByCategory(catalog, category);
-    if (maxPrice !== null) list = list.filter((p) => p.price <= maxPrice);
-    if (onlyInStock) list = list.filter((p) => p.stock > 0);
-    const sorted = [...list];
-    if (sort === "price-asc") sorted.sort((a, b) => a.price - b.price);
-    if (sort === "price-desc") sorted.sort((a, b) => b.price - a.price);
-    if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name));
-    return sorted;
-  }, [catalog, category, sort, maxPrice, onlyInStock]);
+  const visible = products.slice(0, shown);
+  const remaining = products.length - visible.length;
 
   return (
-    <div className="page-inner">
-      <div className="breadcrumbs">
-        <Link to="/">Home</Link>
-        <span>/</span>
-        <span>{label}</span>
-      </div>
-
-      {/* Owner-managed slides — same source as the runway. Size, movement
-          and arrows all come from Admin -> Carousel -> Settings.
-          "?preview=carousel" renders the owner's unapplied draft instead. */}
-      {previewingCarousel && (
-        <div className="preview-bar" role="status">
-          Previewing unapplied carousel changes — visitors still see the live
-          version.
-        </div>
-      )}
-      <Carousel settings={previewingCarousel ? carouselDraft ?? undefined : undefined} />
-
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">{label}</h1>
-          <div className="page-subtitle">{settings.collectionSubtitle}</div>
-        </div>
-        <div className="toolbar" style={{ margin: 0 }}>
-          <select
-            className="select-field"
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            aria-label="Sort products"
-          >
-            {SORTS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="toolbar">
+    <div className="showcase">
+      {/* The whole of the page's chrome: where you are, and where else you
+          could be. Rendered as links so each view keeps its own URL. */}
+      <nav className="showcase-nav" aria-label="Collections">
         <Link
           to="/shop/all"
-          className={`chip${category === "all" ? " active" : ""}`}
+          className={`showcase-tab${category === "all" ? " active" : ""}`}
+          aria-current={category === "all" ? "page" : undefined}
         >
           All
         </Link>
@@ -104,45 +74,44 @@ export default function Collection() {
           <Link
             key={c.slug}
             to={`/shop/${c.slug}`}
-            className={`chip${category === c.slug ? " active" : ""}`}
+            className={`showcase-tab${category === c.slug ? " active" : ""}`}
+            aria-current={category === c.slug ? "page" : undefined}
           >
             {c.label}
           </Link>
         ))}
-        <button
-          className={`chip${maxPrice === 500 ? " active" : ""}`}
-          onClick={() => setMaxPrice(maxPrice === 500 ? null : 500)}
-        >
-          Under GH₵500
-        </button>
-        <button
-          className={`chip${onlyInStock ? " active" : ""}`}
-          onClick={() => setOnlyInStock((v) => !v)}
-        >
-          In stock
-        </button>
-        <span className="toolbar-count">
-          {products.length} item{products.length === 1 ? "" : "s"}
-        </span>
-      </div>
+      </nav>
 
       {products.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-title">Nothing here yet</div>
-          <div className="empty-sub">
-            No products match these filters. Clear them or browse another
-            collection.
-          </div>
-          <Link to="/shop/all" className="btn-primary" style={{ width: 220, lineHeight: "48px", textAlign: "center" }}>
-            Browse all
-          </Link>
+        <div className="showcase-empty">
+          <p>Nothing in this collection yet.</p>
+          <Link to="/shop/all">See everything</Link>
         </div>
       ) : (
-        <div className="product-grid">
-          {products.map((p, i) => (
-            <ProductCard key={p.id} product={p} index={i} />
-          ))}
-        </div>
+        <>
+          <div className="showcase-grid">
+            {visible.map((p, i) => (
+              /* The existing card, in its quiet variant, and the existing
+                 link — every tile opens the product page already in place. */
+              <ProductCard key={p.id} product={p} index={i} variant="showcase" />
+            ))}
+          </div>
+
+          {remaining > 0 && (
+            <div className="showcase-more">
+              <button onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                Show {Math.min(remaining, PAGE_SIZE)} more
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Deliberately quiet, and only once everything is on screen. */}
+      {products.length > 0 && remaining === 0 && (
+        <p className="showcase-count">
+          {products.length} piece{products.length === 1 ? "" : "s"}
+        </p>
       )}
     </div>
   );
