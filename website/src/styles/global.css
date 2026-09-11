@@ -37,6 +37,10 @@
      and reads as brushed metal rather than a black silhouette. */
   --logo-filter: brightness(0.68);
   --logo-blend: normal;
+  /* Lifts a garment off the page so it reads as an object rather than a
+     sticker. Load-bearing, not decoration: a white tee measures 1.08:1
+     against a white page, so without an edge it simply is not there. */
+  --float-shadow: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.17));
   --watch-blend: multiply;
   --hairline: rgba(0, 0, 0, 0.1);
   --hairline-soft: rgba(0, 0, 0, 0.05);
@@ -65,6 +69,13 @@ html[data-theme="dark"] {
   /* On the dark header the same chrome already measures 10.6:1. Left alone. */
   --logo-filter: none;
   --logo-blend: normal;
+  /* The same problem inverted, and worse: 28 of the 50 garment photographs
+     are black, and black on #0a0a0a measures 1.00:1 — invisible. A cast
+     shadow cannot help on a dark ground, so this is a tight rim instead,
+     one pixel of light catching the silhouette. */
+  --float-shadow: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 0 1px rgba(255, 255, 255, 0.5))
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.22));
   --watch-blend: normal;
   --hairline: rgba(255, 255, 255, 0.1);
   --hairline-soft: rgba(255, 255, 255, 0.05);
@@ -4906,8 +4917,11 @@ button.colour-dot.active {
   max-width: 1560px;
   margin: 0 auto;
   padding: 0 var(--showcase-pad, 40px) 100px;
-  --showcase-pad: 40px;
-  --showcase-gap: 48px;
+  --showcase-pad: 48px;
+  /* Generous, because the air around a piece is what makes it read as
+     presented rather than listed. Column gap is wider than the row gap:
+     the name and price already separate one row from the next. */
+  --showcase-gap: 34px 40px;
 }
 
 /* ---- category line ---- */
@@ -4953,9 +4967,10 @@ button.colour-dot.active {
   /* auto-fill against a minimum, so the column count follows the window
      instead of being declared per breakpoint. Wide screens get more
      garments; narrow ones get fewer, and neither needs its own rule. */
-  /* A high minimum buys large product presentation: at 1440 this lands on
-     three columns of roughly 420px rather than four cramped ones. */
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  /* More pieces per row than a shop grid, each with room around it — the
+     rhythm of a rail rather than a catalogue page. At 1440 this lands on
+     four columns; a wider screen simply gets more. */
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: var(--showcase-gap);
 }
 
@@ -4979,14 +4994,21 @@ button.colour-dot.active {
 }
 
 /* One ratio for every tile, so the row aligns whatever shape the source
-   photograph happens to be. The image is fitted inside it, never cropped. */
+   photograph happens to be — but nothing is painted behind the garment.
+   The product sits directly on the page, and inherits whatever colour the
+   page is, in either theme. */
 .showcase .product-card-media {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 5;
   height: auto;
-  overflow: hidden;
-  background: var(--fill-color);
+  /* Keeps the garment off its own cell edges, so neighbours never appear to
+     touch even when two wide pieces sit side by side. */
+  padding: 6% 10%;
+  background: none;
+  /* Nothing to clip once the frame is gone, and clipping would cut the
+     shadow that gives the garment its edge. */
+  overflow: visible;
 }
 
 .showcase .product-card-media img,
@@ -4994,12 +5016,23 @@ button.colour-dot.active {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  /* Applied to the image, not the box, so it follows the garment's own
+     outline rather than drawing a rectangle. */
+  filter: var(--float-shadow);
   transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .showcase .product-card:hover .product-card-media img,
 .showcase .product-card:hover .product-card-media svg {
   transform: scale(1.03);
+}
+
+/* A product with no photograph falls back to a drawn swatch, which captions
+   itself with the colourway name. In the grid that gives those tiles a line
+   the photographed ones do not have, so rows stop agreeing with each other.
+   The colour is on the product page, where choosing one is the point. */
+.showcase .garment-colour {
+  display: none;
 }
 
 /* The back of the garment, where a second shot exists. */
@@ -5018,7 +5051,9 @@ button.colour-dot.active {
 .showcase-info {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
 }
 
 .showcase-name {
@@ -5029,6 +5064,10 @@ button.colour-dot.active {
   line-height: 1.35;
   /* Long names wrap onto a second line rather than being clipped. */
   overflow-wrap: anywhere;
+  /* Room for two lines whether or not a name needs them, so the prices sit
+     on one line across a row instead of stepping up and down with the
+     length of each product's name. */
+  min-height: 2.7em;
 }
 
 .showcase-price {

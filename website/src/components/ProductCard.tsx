@@ -54,7 +54,11 @@ export default function ProductCard({
           aria-label={product.name}
         >
           <div className="product-card-media">
-            <GarmentSwatch product={product} size="card" />
+            {/* frameAspect makes the photo size itself by the garment in it
+                rather than by its canvas, so every piece occupies the same
+                area however much empty space its shot happens to carry.
+                4/5 matches the tile's ratio below. */}
+            <GarmentSwatch product={product} size="card" frameAspect={4 / 5} />
             {/* The artwork is usually on the back of these pieces, so the
                 second shot is worth a hover where one exists. */}
             {backShot && (
