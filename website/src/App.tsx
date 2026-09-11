@@ -48,6 +48,14 @@ export default function App() {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  /* Pull the catalogue, carousel and settings from the database once, on
+     boot. Everything renders from the packaged data until this lands, so
+     the shop is never blank and never blocks on the network. */
+  const loadRemote = useStore((s) => s.loadRemote);
+  useEffect(() => {
+    void loadRemote();
+  }, [loadRemote]);
+
   /* Owner-set favicon and document title, applied live. */
   useEffect(() => {
     const href = settings.favicon ?? "/favicon-32.png";

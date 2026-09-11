@@ -14,6 +14,7 @@
     "images": "node -e \"const fs=require('fs');const f=fs.readdirSync('public/products').filter(x=>x.endsWith('.webp')).sort();fs.writeFileSync('src/data/productImages.ts','export const PRODUCT_IMAGES: string[] = [\\n'+f.map(x=>'  \\\"/products/'+x+'\\\",').join('\\n')+'\\n];\\n')\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.116.0",
     "framer-motion": "^13.1.0",
     "lottie-web": "^5.13.0",
     "react": "^19.2.8",

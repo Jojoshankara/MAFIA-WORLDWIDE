@@ -19,6 +19,8 @@ import { SEED_PRODUCTS, primaryImage } from "../data/products";
 import { DEFAULT_CAROUSEL, DEFAULT_HERO, safeCarousel } from "../config/hero";
 import { sha256 } from "../lib/hash";
 import { safeStorage } from "../lib/safeStorage";
+import { supabaseConfigured } from "../lib/supabase";
+import { fetchCatalog, fetchSettings, fetchSlides } from "../lib/catalogApi";
 import {
   OWNER_EMAIL,
   OWNER_NAME,
@@ -67,6 +69,14 @@ export const FREE_SHIPPING_THRESHOLD = 1500;
 interface StoreState {
   theme: Theme;
   toggleTheme: () => void;
+
+  /* ---- where the shared data stands ----
+     "loading" until the first fetch settles. The UI can show the packaged
+     catalogue meanwhile rather than an empty shop. */
+  remoteStatus: "idle" | "loading" | "ready" | "offline";
+  remoteError: string | null;
+  /** Pull catalogue, carousel and settings from the database. */
+  loadRemote: () => Promise<void>;
 
   /* ---- catalog (owner-editable) ---- */
   catalog: Product[];
@@ -190,6 +200,43 @@ type PersistedSlice = Pick<
 export const useStore = create<StoreState>()(
   persist(
     (set, get) => ({
+      /* ---------- shared data ---------- */
+      remoteStatus: "idle",
+      remoteError: null,
+      loadRemote: async () => {
+        if (!supabaseConfigured) {
+          set({ remoteStatus: "offline", remoteError: null });
+          return;
+        }
+        set({ remoteStatus: "loading", remoteError: null });
+        try {
+          /* One round of requests rather than three waterfalls. */
+          const [catalog, slides, settings] = await Promise.all([
+            fetchCatalog(),
+            fetchSlides(),
+            fetchSettings(),
+          ]);
+          set((s) => ({
+            // An empty table means a genuinely empty shop, not a failure —
+            // but do not wipe a catalogue the owner can still see if the
+            // database simply has not been seeded.
+            catalog: catalog.length ? catalog : s.catalog,
+            slides: slides.length ? slides : s.slides,
+            settings: { ...s.settings, ...settings },
+            remoteStatus: "ready",
+            remoteError: null,
+          }));
+        } catch (err) {
+          /* The shop stays open on the packaged catalogue. A visitor should
+             see the clothes even when the database is unreachable. */
+          set({
+            remoteStatus: "offline",
+            remoteError:
+              err instanceof Error ? err.message : "Could not reach the shop.",
+          });
+        }
+      },
+
       theme: "light",
       toggleTheme: () =>
         set((s) => ({ theme: s.theme === "light" ? "dark" : "light" })),
@@ -494,19 +541,18 @@ export const useStore = create<StoreState>()(
       // A refused write is reported rather than thrown away silently.
       storage: createJSONStorage(() => safeStorage),
       version: 14,
+      /* Only what belongs to this device.
+         The catalogue, carousel, settings, orders and accounts now live in
+         Postgres, so keeping copies here would mean two sources of truth and
+         a stale one winning on reload. What stays is genuinely per-device: a
+         guest's cart has no account to hang from, and a theme preference is
+         about this screen, not this person. */
       partialize: (s) => ({
         theme: s.theme,
-        catalog: s.catalog,
-        slides: s.slides,
-        settings: s.settings,
         cart: s.cart,
         wishlist: s.wishlist,
         recentlyViewed: s.recentlyViewed,
         promo: s.promo,
-        orders: s.orders,
-        lastOrder: s.lastOrder,
-        accounts: s.accounts,
-        session: s.session,
       }),
       migrate: (persisted, version) => {
         const old = (persisted ?? {}) as Partial<PersistedSlice>;
