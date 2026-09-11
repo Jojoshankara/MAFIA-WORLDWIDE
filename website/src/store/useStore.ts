@@ -488,7 +488,7 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
-      version: 12,
+      version: 14,
       partialize: (s) => ({
         theme: s.theme,
         catalog: s.catalog,
@@ -518,6 +518,57 @@ export const useStore = create<StoreState>()(
         // v7 -> v8: settings gained imageAdjust. Merging DEFAULT_SETTINGS in
         // restoreBackup/migrate covers it, but the catalog also moved to
         // square-canvas photos, so reseed it once more.
+        // v13 -> v14: the home runway no longer borrows the carousel's item
+        // size. It draws on a fixed 1440x900 stage, so a figure that suits a
+        // card in a row leaves its looks far too small. It gets its own pair
+        // of settings, seeded with the size the runway has always used.
+        if (version === 13) {
+          return {
+            ...old,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...(old.settings ?? {}),
+              carousel: safeCarousel({
+                ...DEFAULT_CAROUSEL,
+                ...(old.settings?.carousel ?? {}),
+                runwayItemWidth: DEFAULT_CAROUSEL.runwayItemWidth,
+                runwayItemHeight: DEFAULT_CAROUSEL.runwayItemHeight,
+              }),
+              carouselDraft: null,
+            },
+          } as PersistedSlice;
+        }
+
+        // v12 -> v13: the carousel sized items as a share of the container,
+        // so the owner's Item width setting had no effect and items grew to
+        // fill whatever space was going. The sizing model is now real, and
+        // any stored sizes were tuned against the broken one — so those
+        // fields are reseeded while every movement and navigation preference
+        // the owner chose is kept exactly as it was.
+        if (version === 12) {
+          const stored = old.settings?.carousel;
+          return {
+            ...old,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...(old.settings ?? {}),
+              carousel: safeCarousel({
+                ...(stored ?? DEFAULT_CAROUSEL),
+                itemWidth: DEFAULT_CAROUSEL.itemWidth,
+                itemHeight: DEFAULT_CAROUSEL.itemHeight,
+                maxItemWidth: DEFAULT_CAROUSEL.maxItemWidth,
+                gap: DEFAULT_CAROUSEL.gap,
+                aspectRatio: DEFAULT_CAROUSEL.aspectRatio,
+                visibleDesktop: DEFAULT_CAROUSEL.visibleDesktop,
+                visibleTablet: DEFAULT_CAROUSEL.visibleTablet,
+                visibleMobile: DEFAULT_CAROUSEL.visibleMobile,
+              }),
+              // A draft tuned against the old model is meaningless now.
+              carouselDraft: null,
+            },
+          } as PersistedSlice;
+        }
+
         // v11 -> v12: carousel settings gained a draft, so the owner can
         // preview changes before visitors see them. Nothing stored is stale;
         // the new field simply starts empty.

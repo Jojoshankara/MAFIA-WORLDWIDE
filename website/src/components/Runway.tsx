@@ -105,7 +105,7 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
   /* --- placement: one straight row, constant size --- */
   const place = useCallback(
     (el: HTMLElement, i: number, prog: number, count: number) => {
-      const { itemWidth, gap } = cfgRef.current;
+      const { runwayItemWidth: itemWidth, gap } = cfgRef.current;
       const stride = itemWidth + gap;
       const total = count * stride;
       // Shift the wrap point fully off the left edge so the jump back to the
@@ -145,7 +145,8 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
       el.classList.add("detail");
     }
     const cs = coverScaleRef.current;
-    const { itemWidth, itemHeight } = cfgRef.current;
+    const { runwayItemWidth: itemWidth, runwayItemHeight: itemHeight } =
+      cfgRef.current;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     let s = (vh * 0.78) / (itemHeight * cs);
@@ -189,7 +190,8 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
       const dt = Math.min(now - lastTimeRef.current, MAX_FRAME_MS);
       lastTimeRef.current = now;
       const count = modelRefs.current.length;
-      const { itemWidth, gap, speed, autoPlay, direction } = cfgRef.current;
+      const { runwayItemWidth: itemWidth, gap, speed, autoPlay, direction } =
+        cfgRef.current;
       if (count > 0) {
         const total = count * (itemWidth + gap);
         const moving =
@@ -217,7 +219,7 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
   const nudge = useCallback((dir: -1 | 1) => {
     const count = modelRefs.current.length;
     if (count === 0) return;
-    const { itemWidth, gap, itemsPerMove } = cfgRef.current;
+    const { runwayItemWidth: itemWidth, gap, itemsPerMove } = cfgRef.current;
     const total = count * (itemWidth + gap);
     const delta = dir * itemsPerMove * (itemWidth + gap);
     progRef.current = ((progRef.current + delta) % total + total) % total;
@@ -333,8 +335,8 @@ export default function Runway({ settings: override }: RunwayProps = {}) {
         {
           // The stage CSS sizes each look from these, so an owner change
           // takes effect without touching the stylesheet.
-          "--look-w": `${cfg.itemWidth}px`,
-          "--look-h": `${cfg.itemHeight}px`,
+          "--look-w": `${cfg.runwayItemWidth}px`,
+          "--look-h": `${cfg.runwayItemHeight}px`,
         } as React.CSSProperties
       }
     >

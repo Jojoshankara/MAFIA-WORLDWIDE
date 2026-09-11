@@ -260,6 +260,14 @@ export interface CarouselSettings {
   /** "auto" uses itemWidth/itemHeight; anything else is a CSS aspect-ratio. */
   aspectRatio: string;
 
+  /* --- home runway ---
+     The runway draws its looks on a fixed 1440x900 stage that is then scaled
+     to cover the viewport, so it needs its own size. Sharing the carousel's
+     figure would mean one number describing both a card in a row and a
+     full-height look on a hero stage. */
+  runwayItemWidth: number;
+  runwayItemHeight: number;
+
   /* --- movement --- */
   direction: CarouselDirection;
   /** Runway travel speed, stage px per second. */

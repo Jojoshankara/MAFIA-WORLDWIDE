@@ -211,6 +211,44 @@ export default function CarouselSettingsPanel() {
         </select>
       </div>
 
+      {/* ---------------- home runway ---------------- */}
+      <h3 className="admin-subhead">Home runway look size</h3>
+      <div className="field-help" style={{ marginBottom: 12 }}>
+        The runway on the home page draws its looks on a full-screen stage, so
+        it is sized separately from the cards in the row above.
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label htmlFor="car-rw">
+            Look width — {carousel.runwayItemWidth}px
+          </label>
+          <input
+            id="car-rw"
+            type="range"
+            min={L.runwayItemWidth[0]}
+            max={L.runwayItemWidth[1]}
+            step={10}
+            value={carousel.runwayItemWidth}
+            onChange={num("runwayItemWidth")}
+          />
+        </div>
+        <div className="form-group">
+          <label htmlFor="car-rh">
+            Look height — {carousel.runwayItemHeight}px
+          </label>
+          <input
+            id="car-rh"
+            type="range"
+            min={L.runwayItemHeight[0]}
+            max={L.runwayItemHeight[1]}
+            step={10}
+            value={carousel.runwayItemHeight}
+            onChange={num("runwayItemHeight")}
+          />
+        </div>
+      </div>
+
       {/* ---------------- visible items ---------------- */}
       <h3 className="admin-subhead">Items in view</h3>
       <div className="field-help" style={{ marginBottom: 12 }}>

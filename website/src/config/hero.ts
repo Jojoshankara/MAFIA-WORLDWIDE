@@ -39,17 +39,36 @@ export const DEFAULT_HERO: HeroSettings = {
 /** Used when the owner has never touched the hero copy. */
 export const HERO_FALLBACK_TITLE = BRAND.tagline;
 
+/* ---------------- responsive caps ----------------
+   These are hard ceilings the owner's settings are measured against, not
+   replacements for them. A phone is never wide enough for a desktop item,
+   so the item is capped by the viewport there whatever is configured. */
+
+/** Share of the phone viewport one item may occupy. The remainder is what
+    lets the next item peek in and show the carousel can be swiped. */
+export const MOBILE_ITEM_VW = 78;
+/** Widest an item may get on a phone, whatever the owner configured. */
+export const MOBILE_MAX_ITEM_PX = 300;
+/** Room reserved for page and viewport padding when fitting items on screen. */
+export const CAROUSEL_EDGE_PX = 80;
+
 // >>> EDIT: how the carousel looks and moves out of the box.
 export const DEFAULT_CAROUSEL: CarouselSettings = {
   /* size */
-  itemWidth: 460,
-  itemHeight: 560,
-  maxItemWidth: 720,
-  gap: 70,
+  itemWidth: 280,
+  itemHeight: 350,
+  maxItemWidth: 320,
+  gap: 20,
   visibleDesktop: 3,
   visibleTablet: 2,
   visibleMobile: 1,
-  aspectRatio: "auto",
+  // Portrait by default: garments read better tall than square, and a ratio
+  // means the item keeps its proportions at every width.
+  aspectRatio: "4 / 5",
+
+  /* home runway — larger, because the stage is a full viewport */
+  runwayItemWidth: 460,
+  runwayItemHeight: 560,
 
   /* movement */
   direction: "forward",
@@ -81,6 +100,8 @@ export function clampNumber(value: number, min: number, max: number): number {
 export const CAROUSEL_LIMITS = {
   itemWidth: [120, 1200] as const,
   itemHeight: [120, 1200] as const,
+  runwayItemWidth: [160, 1000] as const,
+  runwayItemHeight: [160, 1000] as const,
   maxItemWidth: [160, 2000] as const,
   gap: [0, 240] as const,
   visible: [1, 8] as const,
@@ -97,6 +118,8 @@ export function safeCarousel(c: CarouselSettings): CarouselSettings {
     ...c,
     itemWidth: clampNumber(c.itemWidth, ...L.itemWidth),
     itemHeight: clampNumber(c.itemHeight, ...L.itemHeight),
+    runwayItemWidth: clampNumber(c.runwayItemWidth, ...L.runwayItemWidth),
+    runwayItemHeight: clampNumber(c.runwayItemHeight, ...L.runwayItemHeight),
     maxItemWidth: clampNumber(c.maxItemWidth, ...L.maxItemWidth),
     gap: clampNumber(c.gap, ...L.gap),
     visibleDesktop: Math.round(clampNumber(c.visibleDesktop, ...L.visible)),

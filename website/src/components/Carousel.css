@@ -3,8 +3,12 @@
    Inherits the site's existing theme tokens so it matches both
    light and dark without extra work.
 
-   Sizes come from the owner panel as custom properties set on
-   .carousel:  --car-gap  --car-item-max  --car-item-h  --car-transition
+   Sizes come from the owner panel as custom properties set on .carousel:
+     --car-item-w    the item's real width, with every ceiling folded in
+     --car-gap       spacing between items
+     --car-item-h    fixed height, used only when no ratio is set
+     --car-aspect    display proportion, e.g. 4 / 5
+     --car-transition
    ========================================================== */
 
 .carousel {
@@ -12,6 +16,10 @@
   width: 100%;
   margin-bottom: 48px;
   outline: none;
+  /* Horizontal padding lives in a variable because the inline max-width has
+     to add it back — the viewport is border-box, so padding eats into the
+     space the items need. Getting this wrong costs you one visible item. */
+  --car-pad: 24px;
 }
 
 .carousel:focus-visible {
@@ -21,24 +29,60 @@
 
 .carousel-viewport {
   position: relative;
-  overflow: hidden;
   background: var(--fill-color);
-  padding: 26px 24px;
+  /* Horizontal padding belongs to the track, not to this box. On a scroll
+     container the padding sits outside the scrollport, so items would snap
+     to the padding edge and sit inset by that much — and the trailing pad
+     gets dropped entirely when the row is scrolled to its end. */
+  padding: 26px 0;
+  scroll-padding-inline-start: var(--car-pad);
+
+  /* The row is scrolled natively, not transformed. Touch devices get real
+     momentum and rubber-banding for nothing, and the browser moves exactly
+     the boxes it laid out — so the motion can never drift out of step with
+     the sizing the way a hand-computed transform can. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  /* Smoothness lives here rather than in each scroll call: a call that asks
+     for "smooth" is a request the browser may ignore, and when it does the
+     arrows stop working entirely. As CSS the worst case is an instant jump. */
+  scroll-behavior: smooth;
+  /* Keeps a sideways flick inside the carousel instead of letting it turn
+     into a page-level horizontal scroll or a browser back-swipe. */
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  /* The scrollbar is chrome we do not want; the arrows and dots say the same
+     thing more clearly. */
+  scrollbar-width: none;
+  /* max-width is set inline to exactly the items on show, so the row sits
+     centred with room around it rather than stretching across the page.
+     On a phone it is left unset and the next item peeks in. */
+  margin-inline: auto;
+}
+
+.carousel-viewport::-webkit-scrollbar {
+  display: none;
 }
 
 .carousel-track {
   display: flex;
-  gap: var(--car-gap, 24px);
-  /* The one moving part: a transform transition, GPU-composited. */
-  transition: transform var(--car-transition, 650ms)
-    cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
+  gap: var(--car-gap, 20px);
+  /* Must not shrink to the scroll container: the row is wider than the
+     window on purpose, and that width is what there is to scroll. */
+  width: max-content;
+  /* Leading and trailing space that scrolls with the row, so the first and
+     last items both get the same margin from the edge. */
+  padding-inline: var(--car-pad);
 }
 
 .carousel-slide {
-  /* flex-basis and max-width are set inline from the owner's settings. */
-  flex-grow: 0;
-  flex-shrink: 0;
+  /* Width is set inline from --car-item-w, which already has every ceiling
+     folded into it. flex must not be allowed to grow or shrink that value —
+     letting it flex is what made items ignore their configured size. */
+  flex: 0 0 auto;
+  /* Each item comes to rest flush against the left edge. */
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -48,14 +92,66 @@
 .carousel-media {
   position: relative;
   width: 100%;
-  height: var(--car-item-h, 420px);
+  height: var(--car-item-h, 350px);
+  /* Nothing inside may paint outside the frame. */
   overflow: hidden;
   background: var(--fill-color);
 }
 
-/* When the owner sets an aspect ratio, that wins over the fixed height. */
-.carousel-media[style*="aspect-ratio"] {
+/* With a ratio set, height follows width — so the item keeps its proportions
+   at every screen size instead of needing a separate height per breakpoint. */
+.carousel-media.has-aspect {
   height: auto;
+  aspect-ratio: var(--car-aspect, 4 / 5);
+}
+
+/* Everything the frame can contain is pinned to it.
+   This has to cover more than MediaFrame: a product with no uploaded media
+   falls back to a garment swatch, which renders a bare <img> carrying no
+   sizing of its own. Left alone it paints at its natural resolution — a
+   1000px photo inside a 280px frame, cropped to the middle, which is what
+   made products look enormous. Sizing the frame's contents rather than one
+   component's markup means every renderer is covered: image, video, Lottie,
+   3D canvas and the swatch fallback alike. */
+.carousel-media > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The swatch's colourway caption sits at the foot of the frame, which is
+   exactly where the View strip goes. Inside a carousel item the caption is
+   redundant anyway — the product name and price are directly beneath. */
+.carousel-media .garment-colour {
+  display: none;
+}
+
+/* The affordance strip is a bar at the bottom, not a full-frame layer. */
+.carousel-media > .carousel-open {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40px;
+  width: 100%;
+}
+
+/* `contain` never distorts and never crops, which is what cut-out garments
+   need. The inset gives the product a little air inside its frame. */
+.carousel-media img,
+.carousel-media video,
+.carousel-media canvas,
+.carousel-media .media-el {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  padding: 6%;
+}
+
+.carousel-media svg {
+  max-width: 100%;
+  max-height: 100%;
 }
 
 /* ---- the "View" affordance ----
@@ -256,14 +352,20 @@
    The item count per breakpoint is chosen in Carousel.tsx from the owner's
    settings; these rules only adjust the chrome around the track. */
 @media (max-width: 1024px) {
+  .carousel {
+    --car-pad: 18px;
+  }
   .carousel-viewport {
-    padding: 20px 18px;
+    padding: 20px 0;
   }
 }
 
 @media (max-width: 640px) {
+  .carousel {
+    --car-pad: 14px;
+  }
   .carousel-viewport {
-    padding: 16px 14px;
+    padding: 16px 0;
   }
   .carousel-headline {
     font-size: 13px;
@@ -284,8 +386,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .carousel-track {
-    transition: none;
+  .carousel-viewport {
+    scroll-behavior: auto;
   }
   .carousel-open {
     transition: none;

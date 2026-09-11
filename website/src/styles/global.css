@@ -87,6 +87,13 @@ body.lock-scroll {
   overflow: hidden;
 }
 
+/* Nothing may scroll the page sideways. A carousel that overflows its own
+   box is a bug to fix in the carousel, not something the page absorbs. */
+html,
+body {
+  overflow-x: hidden;
+}
+
 a {
   color: inherit;
   text-decoration: none;
