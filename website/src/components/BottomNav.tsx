@@ -1,7 +1,7 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CATEGORIES } from "../data/products";
+import { visibleCategories } from "../data/products";
 import { cartCount, useStore } from "../store/useStore";
 import {
   CartIcon,
@@ -18,6 +18,10 @@ export default function BottomNav({
 }) {
   const cart = useStore((s) => s.cart);
   const wishlist = useStore((s) => s.wishlist);
+  const catalog = useStore((s) => s.catalog);
+  /* Only categories that actually hold something, so the nav never offers a
+     link to an empty page. */
+  const navCategories = visibleCategories(catalog);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const count = cartCount(cart);
@@ -42,7 +46,7 @@ export default function BottomNav({
         </button>
 
         <div className="pill links">
-          {CATEGORIES.map((c) => (
+          {navCategories.map((c) => (
             <NavLink
               key={c.slug}
               to={`/shop/${c.slug}`}
@@ -100,7 +104,7 @@ export default function BottomNav({
             >
               &times;
             </button>
-            {CATEGORIES.map((c) => (
+            {navCategories.map((c) => (
               <a
                 key={c.slug}
                 href={`/shop/${c.slug}`}

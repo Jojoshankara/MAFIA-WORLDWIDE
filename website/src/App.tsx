@@ -7,6 +7,8 @@ import BottomNav from "./components/BottomNav";
 import Footer from "./components/Footer";
 import SearchOverlay from "./components/SearchOverlay";
 import CartNotificationDrawer from "./components/CartNotificationDrawer";
+import ErrorBoundary from "./components/ErrorBoundary";
+import StorageWarning from "./components/StorageWarning";
 import { useStore } from "./store/useStore";
 
 import Home from "./pages/Home";
@@ -71,6 +73,8 @@ export default function App() {
 
   return (
     <>
+      <StorageWarning />
+
       {!isHome && settings.bannerEnabled && settings.bannerText.trim() && (
         <div className="utility-banner">{settings.bannerText}</div>
       )}
@@ -87,6 +91,10 @@ export default function App() {
             transition={{ duration: 0.22 }}
             style={{ flex: 1, display: "flex", flexDirection: "column" }}
           >
+            {/* Scoped to the routed page: a broken product page leaves the
+                header, nav and cart drawer usable rather than blanking the
+                whole site. Keyed on the path so moving elsewhere clears it. */}
+            <ErrorBoundary key={location.pathname}>
             <Routes location={location}>
               <Route path="/" element={<Home />} />
               <Route path="/shop" element={<Navigate to="/shop/all" replace />} />
@@ -107,6 +115,7 @@ export default function App() {
               ))}
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </ErrorBoundary>
           </motion.main>
         </AnimatePresence>
 

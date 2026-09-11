@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CATEGORIES } from "../data/products";
+import { visibleCategories } from "../data/products";
 import { BRAND, SOCIALS } from "../config/brand";
 import { useToast } from "./Toast";
 import { useStore } from "../store/useStore";
@@ -9,6 +9,8 @@ export default function Footer() {
   const [email, setEmail] = useState("");
   const toast = useToast();
   const settings = useStore((s) => s.settings);
+  const catalog = useStore((s) => s.catalog);
+  const navCategories = visibleCategories(catalog);
 
   return (
     <footer className="site-footer">
@@ -45,7 +47,7 @@ export default function Footer() {
 
         <div className="footer-col">
           <h5>Shop</h5>
-          {CATEGORIES.map((c) => (
+          {navCategories.map((c) => (
             <Link key={c.slug} to={`/shop/${c.slug}`}>
               {c.label}
             </Link>

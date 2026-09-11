@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { CATEGORIES, filterByCategory } from "../data/products";
+import { CATEGORIES, filterByCategory, visibleCategories } from "../data/products";
 import ProductCard from "../components/ProductCard";
 import Carousel from "../components/Carousel";
 import { useStore } from "../store/useStore";
@@ -31,6 +31,7 @@ export default function Collection() {
   }, [label]);
 
   const catalog = useStore((s) => s.catalog);
+  const navCategories = visibleCategories(catalog);
   const settings = useStore((s) => s.settings);
   const session = useStore((s) => s.session);
   const [params] = useSearchParams();
@@ -99,7 +100,7 @@ export default function Collection() {
         >
           All
         </Link>
-        {CATEGORIES.map((c) => (
+        {navCategories.map((c) => (
           <Link
             key={c.slug}
             to={`/shop/${c.slug}`}

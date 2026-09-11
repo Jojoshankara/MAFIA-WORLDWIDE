@@ -467,6 +467,44 @@ export const CATEGORIES: { slug: string; label: string }[] = [
   { slug: "archive", label: "Archive" },
 ];
 
+/**
+ * The photo to show wherever there is room for only one — a cart line, the
+ * checkout summary, a receipt, a search result.
+ *
+ * Seed products carry their photography on the colourways rather than on the
+ * product, so `img` is null on all of them. Reading it directly meant every
+ * one of those places fell back to a grey letter tile, including the checkout
+ * summary, at the exact moment a shopper is deciding whether to trust the
+ * site with a card number. This prefers an explicit product image, then the
+ * first colourway that has one.
+ */
+export function primaryImage(product: Product): string | null {
+  if (product.img) return product.img;
+  for (const colour of product.colours) {
+    const shot = colour.images?.[0];
+    if (shot) return shot;
+  }
+  return null;
+}
+
+/**
+ * Categories worth showing, given what is actually in stock.
+ *
+ * Accessories and Archive both shipped in the navigation with no products
+ * behind them, so two of the five links led to an empty page. Deriving the
+ * list keeps that honest by itself: a category appears the moment the owner
+ * files something under it, and disappears when the last piece goes.
+ * "New Drops" is kept regardless — it is a view of the catalogue, not a
+ * category products are filed under.
+ */
+export function visibleCategories(
+  catalog: Product[]
+): { slug: string; label: string }[] {
+  return CATEGORIES.filter(
+    (c) => c.slug === "new" || catalog.some((p) => p.category === c.slug)
+  );
+}
+
 export function findBySlug(list: Product[], slug: string): Product | undefined {
   return list.find((p) => p.slug === slug);
 }

@@ -30,16 +30,23 @@ export default function Account() {
     [recentlyViewed, catalog]
   );
 
-  /* Orders belonging to this account, plus any guest orders placed
-     in this browser before signing in. */
+  /* Only orders this account actually placed.
+     A guest order carries no account, and treating "no account" as "mine"
+     handed the previous shopper's name, phone and address to whoever signed
+     up next on the same browser. Accounts here are not email-verified, so
+     matching on the address typed at checkout would be no safer. */
   const myOrders = useMemo(
     () =>
       session
-        ? orders.filter(
-            (o) => !o.userEmail || o.userEmail === session.email
-          )
+        ? orders.filter((o) => o.userEmail && o.userEmail === session.email)
         : [],
     [orders, session]
+  );
+
+  /* Shown so a guest order does not simply vanish without explanation. */
+  const guestOrdersOnThisDevice = useMemo(
+    () => orders.filter((o) => !o.userEmail).length,
+    [orders]
   );
 
   /* ---------- signed out ---------- */
@@ -155,7 +162,19 @@ export default function Account() {
           <h2 className="summary-title">Orders</h2>
           {myOrders.length === 0 ? (
             <div className="empty-state" style={{ padding: "40px 0" }}>
-              <div className="empty-sub">No orders yet.</div>
+              <div className="empty-sub">
+                No orders on this account yet.
+                {guestOrdersOnThisDevice > 0 && (
+                  <>
+                    <br />
+                    {guestOrdersOnThisDevice === 1
+                      ? "An order was placed on this device without signing in. "
+                      : `${guestOrdersOnThisDevice} orders were placed on this device without signing in. `}
+                    Those stay with the email used at checkout — quote the
+                    order number if you need help with one.
+                  </>
+                )}
+              </div>
               <Link
                 to="/shop/new"
                 className="btn-primary"

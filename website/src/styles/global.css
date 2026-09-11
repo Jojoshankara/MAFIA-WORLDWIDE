@@ -3790,13 +3790,29 @@ button.colour-dot.active {
     height: auto;
     overflow: visible;
   }
+  /* The reel runs sideways on a phone instead of stacking.
+     Stacked, each shot claimed 70vh and a six-photo product pushed the buy
+     controls 4,600px down the page — five and a half screens before anyone
+     could add to cart. Side by side, the whole gallery costs one screen and
+     is swiped through, which is what a phone shopper expects anyway. */
   .pdp-reel {
+    flex-direction: row;
     height: auto;
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    /* Keeps a sideways swipe in the gallery rather than moving the page. */
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .pdp-reel::-webkit-scrollbar {
+    display: none;
   }
   .pdp-frame {
-    min-height: 70vh;
-    flex: none;
+    min-height: 0;
+    height: 56vh;
+    flex: 0 0 100%;
+    scroll-snap-align: center;
   }
   .pdp-sticky {
     height: auto;
@@ -3809,9 +3825,17 @@ button.colour-dot.active {
     border: none;
     border-top: 1px solid var(--hairline);
   }
-  /* Purchase panel first on small screens, reel above the editorial copy. */
+  /* Gallery, then the controls to buy, then the reading matter. Someone who
+     has opened a product page wants the price and the button before the
+     fabric notes. */
   .pdp-reel {
     order: -1;
+  }
+  .pdp-right {
+    order: 0;
+  }
+  .pdp-left {
+    order: 1;
   }
   .lookbook-grid {
     grid-auto-rows: 180px;
@@ -4771,4 +4795,86 @@ button.colour-dot.active {
   position: absolute;
   padding: 0;
   object-fit: fill;
+}
+
+/* ==========================================
+   31. FAILURE STATES
+   The storage warning and the error boundary.
+   ========================================== */
+.storage-warning {
+  position: sticky;
+  top: 0;
+  z-index: 100005;
+  padding: 11px 20px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.storage-warning a {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.error-boundary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 60px 24px;
+}
+
+.error-boundary-inner {
+  max-width: 52ch;
+  text-align: left;
+}
+
+.error-boundary-inner h1 {
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  margin: 0 0 14px;
+}
+
+.error-boundary-inner p {
+  font-size: 14px;
+  line-height: 1.7;
+  opacity: 0.85;
+  margin: 0 0 20px;
+}
+
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.error-boundary-actions .btn-primary,
+.error-boundary-actions .btn-ghost {
+  width: auto;
+  padding: 0 26px;
+  height: 46px;
+}
+
+.error-boundary-note {
+  font-size: 12px !important;
+  opacity: 0.6 !important;
+}
+
+.error-boundary-details {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.error-boundary-details pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  background: var(--fill-color);
+  padding: 12px;
+  margin-top: 10px;
 }

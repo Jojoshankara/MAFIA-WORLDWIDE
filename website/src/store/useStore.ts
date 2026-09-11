@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type {
   Account,
   CarouselSettings,
@@ -15,9 +15,10 @@ import type {
 import { seedSlides } from "../data/slides";
 import { isPlainSlide, slideForProduct } from "../lib/slides";
 import { BRAND } from "../config/brand";
-import { SEED_PRODUCTS } from "../data/products";
+import { SEED_PRODUCTS, primaryImage } from "../data/products";
 import { DEFAULT_CAROUSEL, DEFAULT_HERO, safeCarousel } from "../config/hero";
 import { sha256 } from "../lib/hash";
+import { safeStorage } from "../lib/safeStorage";
 import {
   OWNER_EMAIL,
   OWNER_NAME,
@@ -359,7 +360,9 @@ export const useStore = create<StoreState>()(
             productId: product.id,
             name: product.name,
             price: product.price,
-            img: product.img,
+            // Resolved now so the line keeps its picture even if the product
+            // is edited or removed later.
+            img: primaryImage(product),
             size,
             colour,
             quantity,
@@ -488,6 +491,8 @@ export const useStore = create<StoreState>()(
       // >>> EDIT: bump `version` whenever you change the shape of saved data,
       // otherwise returning visitors load old data and things break.
       name: "mafia-worldwide",
+      // A refused write is reported rather than thrown away silently.
+      storage: createJSONStorage(() => safeStorage),
       version: 14,
       partialize: (s) => ({
         theme: s.theme,
