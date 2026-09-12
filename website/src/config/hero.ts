@@ -5,7 +5,11 @@
    change what a fresh install (or a "Reset" button) falls back to.
    Search for ">>> EDIT" to find the parts worth changing.
    ============================================================ */
-import type { CarouselSettings, HeroSettings } from "../types";
+import type {
+  CarouselSettings,
+  EntranceSettings,
+  HeroSettings,
+} from "../types";
 import { BRAND } from "./brand";
 
 // >>> EDIT: the hero a fresh install starts with.
@@ -131,3 +135,29 @@ export function safeCarousel(c: CarouselSettings): CarouselSettings {
     itemsPerMove: Math.round(clampNumber(c.itemsPerMove, ...L.itemsPerMove)),
   };
 }
+
+/* ============================================================
+   THE ENTRANCE
+   Quiet by default, and off by default: a shop that suddenly
+   grows a splash screen because the code shipped is not the
+   owner's decision to discover. They turn it on.
+   ============================================================ */
+
+export const DEFAULT_ENTRANCE: EntranceSettings = {
+  ...DEFAULT_HERO,
+  enabled: false,
+  eyebrow: "Accra · Est. 2023",
+  title: "MAFIA",
+  subtitle: "Making Ambitions Flourish In Action",
+  ctaLabel: "Enter",
+  ctaHref: "/",
+  secondaryLabel: "",
+  secondaryHref: "",
+  showSecondary: false,
+  showScrollCue: false,
+  height: "full",
+  align: "centre",
+  // Nothing moving, nothing to read past. One line, one way in.
+  animation: "fade",
+  showOncePerSession: true,
+};

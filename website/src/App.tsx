@@ -9,6 +9,7 @@ import SearchOverlay from "./components/SearchOverlay";
 import CartNotificationDrawer from "./components/CartNotificationDrawer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import StorageWarning from "./components/StorageWarning";
+import EntranceHero from "./components/EntranceHero";
 import { useStore } from "./store/useStore";
 import { supabaseConfigured } from "./lib/supabase";
 import { onAuthChange } from "./lib/authApi";
@@ -94,6 +95,10 @@ export default function App() {
 
   return (
     <>
+      {/* Covers everything until the visitor comes through, and is off
+          entirely unless the owner has turned it on. */}
+      <EntranceHero />
+
       <StorageWarning />
 
       {!isHome && settings.bannerEnabled && settings.bannerText.trim() && (

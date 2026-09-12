@@ -294,6 +294,10 @@ export interface SiteSettings {
    * null means no pending edits.
    */
   carouselDraft: CarouselSettings | null;
+  /** The entrance a visitor passes through before the shop. */
+  entrance: EntranceSettings;
+  /** The owner's unpublished entrance, same idea as `heroDraft`. */
+  entranceDraft: EntranceSettings | null;
 }
 
 /* ---------------- Hero ---------------- */
@@ -334,6 +338,22 @@ export interface HeroSettings {
   showCta: boolean;
   showSecondary: boolean;
   showScrollCue: boolean;
+}
+
+/**
+ * The entrance, shown once before the shop.
+ *
+ * Deliberately the same shape as the hero. The owner already knows those
+ * controls and the renderer already takes them as a prop, so this is one
+ * component configured twice rather than a second one to keep in step.
+ */
+export interface EntranceSettings extends HeroSettings {
+  /**
+   * Whether someone who has already come through it this visit sees it
+   * again. On, a returning shopper goes straight to the shop; off, it is
+   * shown every time, which is what an owner previewing it wants.
+   */
+  showOncePerSession: boolean;
 }
 
 /* ---------------- Carousel ---------------- */

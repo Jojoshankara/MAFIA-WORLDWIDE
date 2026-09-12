@@ -6516,3 +6516,70 @@ main:has(~ .site-header) {
     font-size: 16px;
   }
 }
+
+/* ==========================================
+   31. THE ENTRANCE
+   The screen before the shop. It is the hero component again,
+   so the type, media and layout rules already apply — all this
+   adds is the covering.
+   ========================================== */
+
+.entrance {
+  position: fixed;
+  inset: 0;
+  /* Above everything, and everything here means the runway header at
+     100000 and the bottom navigation at 100001 — both of which were
+     showing straight through the entrance until this cleared them.
+     Nothing else on the site goes higher. */
+  z-index: 100002;
+  background: var(--page);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* The hero inside fills the cover rather than sitting in a page. */
+.entrance .hero {
+  width: 100%;
+  min-height: 100%;
+}
+
+/* A way past it that does not depend on finding the button — and the
+   thing a returning visitor reaches for. Quiet, in the corner. */
+.entrance-skip {
+  position: absolute;
+  right: 22px;
+  bottom: 20px;
+  background: none;
+  border: none;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-color);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.entrance-skip:hover,
+.entrance-skip:focus-visible {
+  opacity: 1;
+}
+
+/* The entrance's call to action is a button, not a link, so it needs
+   the same shape the hero's link CTA has. */
+.entrance .hero-cta {
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .entrance-skip {
+    right: 14px;
+    bottom: 14px;
+  }
+}

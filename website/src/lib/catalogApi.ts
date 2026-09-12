@@ -1,6 +1,7 @@
 import { requireSupabase, supabase } from "./supabase";
 import type {
   CareInstructions,
+  EntranceSettings,
   ProductImage,
   ProductSpec,
   ProductVariant,
@@ -15,7 +16,7 @@ import type {
   SiteSettings,
   Slide,
 } from "../types";
-import { DEFAULT_CAROUSEL, DEFAULT_HERO, safeCarousel } from "../config/hero";
+import { DEFAULT_CAROUSEL, DEFAULT_ENTRANCE, DEFAULT_HERO, safeCarousel } from "../config/hero";
 
 /* ============================================================
    CATALOGUE API
@@ -286,7 +287,9 @@ export async function fetchSlides(): Promise<Slide[]> {
 export async function fetchSettings(): Promise<Partial<SiteSettings>> {
   const { data, error } = await requireSupabase()
     .from("site_settings")
-    .select("branding, hero, carousel, hero_draft, carousel_draft")
+    .select(
+      "branding, hero, carousel, hero_draft, carousel_draft, entrance, entrance_draft"
+    )
     .eq("id", true)
     .maybeSingle();
 
@@ -312,6 +315,16 @@ export async function fetchSettings(): Promise<Partial<SiteSettings>> {
           ...DEFAULT_CAROUSEL,
           ...(data.carousel_draft as Partial<CarouselSettings>),
         })
+      : null,
+    entrance: {
+      ...DEFAULT_ENTRANCE,
+      ...((data.entrance ?? {}) as Partial<EntranceSettings>),
+    },
+    entranceDraft: data.entrance_draft
+      ? {
+          ...DEFAULT_ENTRANCE,
+          ...(data.entrance_draft as Partial<EntranceSettings>),
+        }
       : null,
   };
 }
@@ -425,7 +438,15 @@ export async function saveSettings(
 ): Promise<void> {
   /* Branding is everything that is not the four config blobs, so a new copy
      field needs no migration here. */
-  const { hero, heroDraft, carousel, carouselDraft, ...branding } = settings;
+  const {
+    hero,
+    heroDraft,
+    carousel,
+    carouselDraft,
+    entrance,
+    entranceDraft,
+    ...branding
+  } = settings;
 
   const { error } = await requireSupabase().from("site_settings").upsert({
     id: true,
@@ -436,6 +457,8 @@ export async function saveSettings(
     // owner's hero uploads: the file reached storage, the reference did not.
     hero_draft: heroDraft,
     carousel_draft: carouselDraft,
+    entrance,
+    entrance_draft: entranceDraft,
   });
   if (error) throw error;
 }

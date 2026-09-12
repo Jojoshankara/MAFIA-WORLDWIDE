@@ -12,6 +12,13 @@ interface HeroProps {
   hero: HeroSettings;
   /** Renders smaller and inert, for the preview panel in the owner panel. */
   preview?: boolean;
+  /**
+   * Makes the primary call to action a button that runs this instead of a
+   * link that navigates. The entrance uses it: its CTA means "let me in",
+   * which is a thing that happens on this page rather than a destination.
+   */
+  onCta?: () => void;
+  ctaAsButton?: boolean;
 }
 
 /** Links starting with a scheme or "//" leave the app, so they need an <a>. */
@@ -53,7 +60,12 @@ function HeroLink({
   );
 }
 
-export default function Hero({ hero, preview = false }: HeroProps) {
+export default function Hero({
+  hero,
+  preview = false,
+  onCta,
+  ctaAsButton = false,
+}: HeroProps) {
   if (!hero.enabled) return null;
 
   const hasMedia = !!hero.media?.src;
@@ -125,15 +137,25 @@ export default function Hero({ hero, preview = false }: HeroProps) {
 
           {showAnyCta && (
             <div className="hero-actions">
-              {hero.showCta && hero.ctaLabel.trim() && (
-                <HeroLink
-                  href={hero.ctaHref}
-                  className="hero-cta"
-                  preview={preview}
-                >
-                  {hero.ctaLabel}
-                </HeroLink>
-              )}
+              {hero.showCta && hero.ctaLabel.trim() &&
+                (ctaAsButton ? (
+                  <button
+                    type="button"
+                    className="hero-cta"
+                    onClick={preview ? undefined : onCta}
+                    aria-disabled={preview || undefined}
+                  >
+                    {hero.ctaLabel}
+                  </button>
+                ) : (
+                  <HeroLink
+                    href={hero.ctaHref}
+                    className="hero-cta"
+                    preview={preview}
+                  >
+                    {hero.ctaLabel}
+                  </HeroLink>
+                ))}
               {hero.showSecondary && hero.secondaryLabel.trim() && (
                 <HeroLink
                   href={hero.secondaryHref}

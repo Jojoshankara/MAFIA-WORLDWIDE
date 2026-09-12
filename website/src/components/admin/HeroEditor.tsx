@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useStore } from "../../store/useStore";
@@ -16,7 +17,15 @@ import MediaPicker from "./MediaPicker";
    Edits an unpublished draft and previews it live. Visitors keep
    seeing the published hero until the owner presses Publish, so
    half-finished copy is never on the shop front.
+
+   It edits two heroes: the one on the home page, and the entrance
+   shown once before the shop. They are the same shape and the
+   same renderer, so this is one editor pointed at one or the
+   other rather than a second screen to keep in step — which is
+   also why a control added here appears for both.
    ============================================================ */
+
+type Target = "home" | "entrance";
 
 const ALIGNMENTS: { value: HeroAlign; label: string }[] = [
   { value: "left", label: "Left" },
@@ -50,17 +59,36 @@ export default function HeroEditor() {
   const publishHero = useStore((s) => s.publishHero);
   const discardHeroDraft = useStore((s) => s.discardHeroDraft);
   const resetHero = useStore((s) => s.resetHero);
+  const updateEntranceDraft = useStore((s) => s.updateEntranceDraft);
+  const publishEntrance = useStore((s) => s.publishEntrance);
+  const discardEntranceDraft = useStore((s) => s.discardEntranceDraft);
+  const resetEntrance = useStore((s) => s.resetEntrance);
   const toast = useToast();
+
+  const [target, setTarget] = useState<Target>("home");
+  const isEntrance = target === "entrance";
 
   /* The draft starts life as a copy of what is live, so the editor always
      has a complete hero to show even before the first edit. */
-  const draft = settings.heroDraft ?? settings.hero;
-  const hasChanges = settings.heroDraft !== null;
+  const draft = isEntrance
+    ? settings.entranceDraft ?? settings.entrance
+    : settings.heroDraft ?? settings.hero;
+  const hasChanges = isEntrance
+    ? settings.entranceDraft !== null
+    : settings.heroDraft !== null;
+
+  const publish = isEntrance ? publishEntrance : publishHero;
+  const discard = isEntrance ? discardEntranceDraft : discardHeroDraft;
+  const reset = isEntrance ? resetEntrance : resetHero;
+  const noun = isEntrance ? "Entrance" : "Hero";
 
   const set = <K extends keyof typeof draft>(
     key: K,
     value: (typeof draft)[K]
-  ) => updateHeroDraft({ [key]: value } as never);
+  ) =>
+    isEntrance
+      ? updateEntranceDraft({ [key]: value } as never)
+      : updateHeroDraft({ [key]: value } as never);
 
   return (
     <motion.div
@@ -68,6 +96,27 @@ export default function HeroEditor() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
     >
+      {/* Which of the two this is editing. Both live under the panel's
+          existing Hero button, so there is one place to look. */}
+      <div className="toolbar" role="tablist" aria-label="Which hero">
+        <button
+          role="tab"
+          aria-selected={!isEntrance}
+          className={`filter-key${!isEntrance ? " active" : ""}`}
+          onClick={() => setTarget("home")}
+        >
+          Main home hero
+        </button>
+        <button
+          role="tab"
+          aria-selected={isEntrance}
+          className={`filter-key${isEntrance ? " active" : ""}`}
+          onClick={() => setTarget("entrance")}
+        >
+          Entrance{settings.entrance.enabled ? "" : " — off"}
+        </button>
+      </div>
+
       <div className="toolbar">
         <button
           className={`chip${hasChanges ? " active" : ""}`}
@@ -76,8 +125,8 @@ export default function HeroEditor() {
               toast("No changes to publish");
               return;
             }
-            publishHero();
-            toast("Hero published — it's live now");
+            publish();
+            toast(`${noun} published — it's live now`);
           }}
           disabled={!hasChanges}
         >
@@ -86,7 +135,7 @@ export default function HeroEditor() {
         <button
           className="chip"
           onClick={() => {
-            discardHeroDraft();
+            discard();
             toast("Draft discarded");
           }}
           disabled={!hasChanges}
@@ -104,7 +153,7 @@ export default function HeroEditor() {
         <button
           className="chip"
           onClick={() => {
-            resetHero();
+            reset();
             toast("Hero reset to the packaged default — not yet published");
           }}
         >
@@ -128,7 +177,9 @@ export default function HeroEditor() {
         <Hero hero={draft} preview />
         {!draft.enabled && (
           <div className="hero-preview-off">
-            Hero is switched off — the page starts at the runway.
+            {isEntrance
+              ? "Entrance is switched off — visitors go straight to the shop."
+              : "Hero is switched off — the page starts at the runway."}
           </div>
         )}
       </div>
@@ -142,8 +193,29 @@ export default function HeroEditor() {
           checked={draft.enabled}
           onChange={(e) => set("enabled", e.target.checked)}
         />
-        Show the hero on the home page
+        {isEntrance
+          ? "Show the entrance before the shop"
+          : "Show the hero on the home page"}
       </label>
+
+      {/* The one control the entrance has and the home hero does not:
+          the home hero is part of a page, so it is always there. */}
+      {isEntrance && (
+        <label className="admin-check">
+          <input
+            type="checkbox"
+            checked={
+              (draft as typeof draft & { showOncePerSession?: boolean })
+                .showOncePerSession ?? true
+            }
+            onChange={(e) =>
+              updateEntranceDraft({ showOncePerSession: e.target.checked })
+            }
+          />
+          Only once per visit — a shopper who has already come through goes
+          straight to the shop
+        </label>
+      )}
 
       <div className="form-group">
         <label htmlFor="hero-eyebrow">Eyebrow — the small line above</label>

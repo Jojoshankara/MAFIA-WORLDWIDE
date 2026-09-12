@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type {
+  EntranceSettings,
   CarouselSettings,
   HeroSettings,
   ImageAdjust,
@@ -15,7 +16,7 @@ import { seedSlides } from "../data/slides";
 import { isPlainSlide, slideForProduct } from "../lib/slides";
 import { BRAND } from "../config/brand";
 import { SEED_PRODUCTS, primaryImage } from "../data/products";
-import { DEFAULT_CAROUSEL, DEFAULT_HERO, safeCarousel } from "../config/hero";
+import { DEFAULT_CAROUSEL, DEFAULT_ENTRANCE, DEFAULT_HERO, safeCarousel } from "../config/hero";
 import * as auth from "../lib/authApi";
 import { reclaimLegacyStorage, safeStorage } from "../lib/safeStorage";
 
@@ -156,6 +157,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   heroDraft: null,
   carousel: DEFAULT_CAROUSEL,
   carouselDraft: null,
+  entrance: DEFAULT_ENTRANCE,
+  entranceDraft: null,
 };
 
 // >>> EDIT: tax rate — 0.18 means 18%.
@@ -244,6 +247,15 @@ interface StoreState {
   discardHeroDraft: () => void;
   /** Start a fresh draft from the packaged defaults. */
   resetHero: () => void;
+
+  /* ---- the entrance ----
+     The same four actions as the hero, on its own draft. Editing the
+     entrance can never publish a half-finished home page, and the owner
+     learns one set of controls rather than two. */
+  updateEntranceDraft: (patch: Partial<EntranceSettings>) => void;
+  publishEntrance: () => void;
+  discardEntranceDraft: () => void;
+  resetEntrance: () => void;
 
   /* ---- carousel settings (draft / apply) ---- */
   /** Edit the unapplied working copy. The live carousel is untouched. */
@@ -591,6 +603,39 @@ export const useStore = create<StoreState>()(
       },
       resetHero: () => {
         set((s) => ({ settings: { ...s.settings, heroDraft: DEFAULT_HERO } }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
+
+      updateEntranceDraft: (patch) => {
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            entranceDraft: {
+              ...(s.settings.entranceDraft ?? s.settings.entrance),
+              ...patch,
+            },
+          },
+        }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
+      publishEntrance: () => {
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            entrance: s.settings.entranceDraft ?? s.settings.entrance,
+            entranceDraft: null,
+          },
+        }));
+        writeNow("settings", () => get().persistSettings());
+      },
+      discardEntranceDraft: () => {
+        set((s) => ({ settings: { ...s.settings, entranceDraft: null } }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
+      resetEntrance: () => {
+        set((s) => ({
+          settings: { ...s.settings, entranceDraft: DEFAULT_ENTRANCE },
+        }));
         debounceWrite("settings", () => get().persistSettings());
       },
 
