@@ -13,3 +13,10 @@ website/dist/
 .DS_Store
 .vite/
 *.log
+# Vercel's local link and the token it caches.
+.vercel
+
+# Real keys, never committed. .env.example is the template and is tracked.
+.env
+.env.local
+.env.*.local
