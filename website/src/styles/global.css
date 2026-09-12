@@ -20,17 +20,93 @@
    1. TOKENS & THEMING  (ported from index2.html)
    ========================================== */
 :root {
-  /* >>> EDIT: LIGHT MODE COLOURS. Change these and the whole site follows.
-     Never hardcode a colour anywhere else — always use these variables,
-     or dark mode will break. */
-  --bg-color: #ffffff;
-  --text-color: #000000;
-  --fill-color: #ede6e2;
+  /* ==========================================================
+     THE DESIGN SYSTEM
+     Every colour, edge and shadow on the site is named here and
+     nowhere else. A page that invents its own is a page that
+     will drift, so there are no per-page exceptions: if
+     something needs a surface, it takes one of these.
+
+     The set is deliberately small. Three surfaces, two text
+     weights, two edges, three elevations. Anything that cannot
+     be built from those is usually a sign the design, not the
+     token list, needs a decision.
+     ========================================================== */
+
+  /* ---- surfaces ----
+     `page` is the ground the whole site sits on and is pure
+     white; nothing else may paint a full-bleed background.
+     `raised` is for things that float above it — cards, panels,
+     menus — and is the same white, because on a white ground a
+     card is separated by its shadow, not by being a slightly
+     different shade of white. Tinting it is what produces the
+     patchwork of near-whites this system exists to prevent.
+     `sunken` is the one exception: an inset well for imagery,
+     where a photograph needs an edge to sit against. */
+  --page: #ffffff;
+  --surface: #ffffff;
+  --surface-sunken: #f4f4f5;
+  --surface-inverse: #000000;
+  --on-inverse: #ffffff;
+
+  /* ---- text ----
+     Secondary is a grey rather than black-at-low-opacity so it
+     keeps its contrast when it lands on a sunken surface.
+     #595959 measures 7.0:1 on white, comfortably past AA. */
+  --text: #000000;
+  --text-secondary: #595959;
+  --text-muted: #8a8a8a;
+
+  /* ---- edges ----
+     `border` is the working hairline. `border-strong` is for
+     something that must read as an edge on its own, without a
+     shadow helping it. */
+  --border: rgba(0, 0, 0, 0.1);
+  --border-strong: rgba(0, 0, 0, 0.22);
+
+  /* ---- elevation ----
+     The floating effect. Two layers each: a tight shadow that
+     draws the edge, and a wide soft one that gives the sense of
+     height. Kept low in opacity on purpose — the aim is that
+     you notice the separation without noticing the shadow.
+       1  at rest: cards, inputs, tiles
+       2  on hover, and for the sticky header
+       3  lifted clear of the page: modals, popovers, sheets */
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --elev-2: 0 2px 4px rgba(0, 0, 0, 0.05), 0 10px 24px rgba(0, 0, 0, 0.09);
+  --elev-3: 0 4px 8px rgba(0, 0, 0, 0.06), 0 20px 48px rgba(0, 0, 0, 0.14);
+
+  /* ---- interaction ---- */
+  --hover-wash: rgba(0, 0, 0, 0.05);
+  --focus-ring: rgba(0, 0, 0, 0.85);
+
+  /* ---- shared geometry, so corners and gaps match everywhere ---- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --lift-transition: box-shadow 0.28s var(--ease-out),
+    transform 0.28s var(--ease-out), background 0.2s ease,
+    border-color 0.2s ease;
+
+  /* ---- older names, kept so nothing has to change at once ----
+     These are the vocabulary the sheet already spoke. They now
+     resolve to the tokens above, which is what makes the system
+     global rather than a second system sitting beside the first. */
+  --bg-color: var(--page);
+  --text-color: var(--text);
+  --fill-color: var(--surface-sunken);
   --pill-bg: rgba(0, 0, 0, 0.05);
-  --pill-border: rgba(0, 0, 0, 0.1);
+  --pill-border: var(--border);
   --btn-bg: #000000;
   --btn-text: #ffffff;
   --dim-opacity: 0.7;
+  --hairline: var(--border);
+  --hairline-soft: rgba(0, 0, 0, 0.05);
+  --modal-bg: #000000;
+  --modal-text: #ffffff;
+  --border-color: rgba(255, 255, 255, 0.2);
+
   /* The mark is a chrome render, near-white where it catches the light, so
      untreated it sits at 1.87:1 against a white header — well under the 3:1
      a meaningful graphic needs. Dimming it to 0.68 brings it to about 4:1
@@ -42,12 +118,6 @@
      against a white page, so without an edge it simply is not there. */
   --float-shadow: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.17));
   --watch-blend: multiply;
-  --hairline: rgba(0, 0, 0, 0.1);
-  --hairline-soft: rgba(0, 0, 0, 0.05);
-  --hover-wash: rgba(0, 0, 0, 0.05);
-  --modal-bg: #000000;
-  --modal-text: #ffffff;
-  --border-color: rgba(255, 255, 255, 0.2);
 
   /* >>> EDIT: fonts and the shared easing curve for animations. */
   --font-sans: "Suisse Intl", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -57,30 +127,69 @@
 }
 
 html[data-theme="dark"] {
-  /* >>> EDIT: DARK MODE COLOURS. Same names, different values. */
-  --bg-color: #0a0a0a;
-  --text-color: #ffffff;
-  --fill-color: #1a1a1a;
+  /* ==========================================================
+     DARK MODE
+     The same names, so every rule in the sheet follows without
+     being told twice.
+
+     The ground is true black. That forces one change of method:
+     a drop shadow is invisible on black, so elevation here is
+     carried by the surface being fractionally lighter than the
+     page and by a hairline of light along the top edge. The
+     shadows are kept as well — they still do work where a
+     raised surface overlaps another raised surface.
+     ========================================================== */
+
+  --page: #000000;
+  /* Just enough separation to read as a distinct plane — about
+     5% lighter. Any more and cards start to look grey rather
+     than like black lit from somewhere. */
+  --surface: #0d0d0d;
+  --surface-sunken: #0a0a0a;
+  --surface-inverse: #ffffff;
+  --on-inverse: #000000;
+
+  --text: #ffffff;
+  /* #a8a8a8 on black is 9.0:1, and still 8.2:1 on --surface. */
+  --text-secondary: #a8a8a8;
+  --text-muted: #6f6f6f;
+
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.28);
+
+  /* The shadow half barely registers on black, so each level
+     leads with an inset hairline of light along the top edge —
+     the way a real raised surface catches the light above it. */
+  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 4px 12px rgba(0, 0, 0, 0.6);
+  --elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 10px 24px rgba(0, 0, 0, 0.7);
+  --elev-3: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 20px 48px rgba(0, 0, 0, 0.8);
+
+  --hover-wash: rgba(255, 255, 255, 0.06);
+  --focus-ring: rgba(255, 255, 255, 0.9);
+
+  /* ---- older names ---- */
   --pill-bg: rgba(255, 255, 255, 0.1);
-  --pill-border: rgba(255, 255, 255, 0.2);
   --btn-bg: #ffffff;
   --btn-text: #000000;
   --dim-opacity: 0.4;
+  --hairline-soft: rgba(255, 255, 255, 0.05);
+
   /* On the dark header the same chrome already measures 10.6:1. Left alone. */
   --logo-filter: none;
   --logo-blend: normal;
   /* The same problem inverted, and worse: 28 of the 50 garment photographs
-     are black, and black on #0a0a0a measures 1.00:1 — invisible. A cast
+     are black, and black on the page measures 1.00:1 — invisible. A cast
      shadow cannot help on a dark ground, so this is a tight rim instead,
      one pixel of light catching the silhouette. */
   --float-shadow: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6))
     drop-shadow(0 0 1px rgba(255, 255, 255, 0.5))
     drop-shadow(0 1px 0 rgba(255, 255, 255, 0.22));
   --watch-blend: normal;
-  --hairline: rgba(255, 255, 255, 0.1);
-  --hairline-soft: rgba(255, 255, 255, 0.05);
-  --hover-wash: rgba(255, 255, 255, 0.05);
 }
+
 
 * {
   box-sizing: border-box;
@@ -5257,4 +5366,272 @@ html[data-theme="dark"] .save-indicator.is-saved {
 }
 html[data-theme="dark"] .save-indicator.is-error {
   color: #ff9a92;
+}
+
+/* ==========================================
+   30. THE FLOATING LAYER
+   One place that decides what is raised off the page and by
+   how much. It is last in the sheet on purpose: it settles
+   surface, edge and elevation for every shared component, so a
+   page cannot quietly disagree by defining its own.
+
+   Three roles, and everything belongs to exactly one:
+
+     raised   a panel the eye reads as sitting above the page —
+              summaries, receipts, cards, empty states
+     sunken   an inset well for imagery, so a photograph has an
+              edge to sit against
+     control  something you click or type into, which lifts on
+              hover and sits back down on press
+
+   Products are the deliberate exception. A garment floats by
+   its own drop shadow with no box behind it, which is how the
+   shop was asked to look; putting a card back around it would
+   undo that. The clothes float, the furniture floats, and
+   neither needs a frame.
+   ========================================== */
+
+/* ---------- raised panels ---------- */
+.summary-box,
+.receipt,
+.auth-card,
+.notice-box,
+.stat-tile,
+.backup-stat,
+.payment-details,
+.confirmation-order-number,
+.error-boundary-inner,
+.admin-form-side,
+.backup-confirm {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+
+/* The order summary is the one panel that stays put while the
+   page scrolls past it, so it sits a step higher. */
+.summary-box {
+  box-shadow: var(--elev-2);
+}
+
+/* ---------- sunken wells for imagery ----------
+   A photograph needs something to sit against. This is the only
+   surface on the site that is not the page colour, and it is
+   the same one everywhere it appears. */
+.cart-item-image,
+.cart-item-placeholder,
+.order-summary-item-img,
+.order-summary-item-ph,
+.search-row-thumb,
+.drawer-item-thumb,
+.pdp-thumb,
+.journal-lead-media,
+.journal-card-media,
+.article-hero,
+.lookbook-tile,
+.admin-thumb,
+.slide-thumb {
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+/* ---------- controls ----------
+   Buttons and pills lift a little on hover and press back down,
+   so the whole surface behaves the same way under the cursor
+   wherever it appears. */
+.btn-primary,
+.btn-ghost,
+.chip,
+.size-pill,
+.swatch-btn,
+.payment-method-btn,
+.qty-btn,
+.cart-qty-btn,
+.share-btn,
+.wish-btn,
+.newsletter button,
+.quick-add,
+.preorder-btn,
+.drawer-action-btn,
+.theme-toggle-btn,
+.nav-menu-btn,
+.auth-tab,
+.showcase-tab,
+.panel-ghost-btn {
+  border-radius: var(--radius-sm);
+  box-shadow: var(--elev-1);
+  transition: var(--lift-transition);
+}
+
+/* These are round by design and keep their shape. */
+.chip,
+.size-pill,
+.swatch-btn,
+.wish-btn,
+.share-btn,
+.theme-toggle-btn,
+.nav-menu-btn,
+.auth-tab,
+.showcase-tab {
+  border-radius: var(--radius-pill);
+}
+
+/* A tab that is not the current one is a choice, not an object:
+   it sits flat until the cursor is on it. Otherwise a row of
+   tabs reads as five things floating at once. */
+.auth-tab:not(.active),
+.showcase-tab:not(.active),
+.colour-tab:not(.active) {
+  box-shadow: none;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-ghost:hover:not(:disabled),
+.chip:hover,
+.size-pill:hover,
+.payment-method-btn:hover,
+.share-btn:hover,
+.wish-btn:hover,
+.newsletter button:hover,
+.quick-add:hover,
+.preorder-btn:hover,
+.drawer-action-btn:hover,
+.theme-toggle-btn:hover,
+.auth-tab:hover,
+.showcase-tab:hover {
+  box-shadow: var(--elev-2);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-ghost:active:not(:disabled),
+.chip:active,
+.size-pill:active,
+.payment-method-btn:active {
+  box-shadow: var(--elev-1);
+  transform: translateY(0);
+}
+
+/* A disabled control is not offering anything, so it does not float. */
+.btn-primary:disabled,
+.btn-ghost:disabled {
+  box-shadow: none;
+  transform: none;
+}
+
+/* ---------- inputs ----------
+   Inset rather than raised: a field is somewhere you put
+   something into, and the shadow says so. */
+.form-group input,
+.form-group select,
+.form-group textarea,
+.promo-row input,
+.admin-input,
+.admin-search,
+.newsletter input,
+.select-field,
+.search-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: var(--lift-transition);
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus,
+.promo-row input:focus,
+.admin-input:focus,
+.admin-search:focus,
+.newsletter input:focus,
+.select-field:focus,
+.search-bar:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04),
+    0 0 0 3px var(--hover-wash);
+}
+
+html[data-theme="dark"] .form-group input,
+html[data-theme="dark"] .form-group select,
+html[data-theme="dark"] .form-group textarea,
+html[data-theme="dark"] .promo-row input,
+html[data-theme="dark"] .admin-input,
+html[data-theme="dark"] .admin-search,
+html[data-theme="dark"] .newsletter input,
+html[data-theme="dark"] .select-field,
+html[data-theme="dark"] .search-bar {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- things that float clear of the page ---------- */
+.cart-drawer,
+.mobile-menu,
+.search-overlay,
+.editor-panel,
+.toast,
+.nav,
+.runway-arrow {
+  box-shadow: var(--elev-3);
+}
+
+/* The bar only casts a shadow once there is page under it to
+   cast onto. At the top it should read as part of the page. */
+.header-bar {
+  transition: box-shadow 0.3s var(--ease-out), background 0.3s ease;
+}
+
+.header-bar.static {
+  box-shadow: var(--elev-2);
+}
+
+/* ---------- the cart line, which is a card in its own right ---------- */
+.cart-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+  padding: 16px;
+  transition: var(--lift-transition);
+}
+
+.cart-item:hover {
+  box-shadow: var(--elev-2);
+}
+
+/* ---------- accordions on the product page ---------- */
+.accordion-item {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+
+/* ---------- respect a reduced-motion preference ----------
+   The lift is motion. Someone who has asked for less of it
+   still gets the separation, just without the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary,
+  .btn-ghost,
+  .chip,
+  .size-pill,
+  .swatch-btn,
+  .payment-method-btn,
+  .cart-item {
+    transition: box-shadow 0.28s var(--ease-out), background 0.2s ease;
+  }
+
+  .btn-primary:hover:not(:disabled),
+  .btn-ghost:hover:not(:disabled),
+  .chip:hover,
+  .size-pill:hover,
+  .payment-method-btn:hover,
+  .share-btn:hover,
+  .wish-btn:hover {
+    transform: none;
+  }
 }
