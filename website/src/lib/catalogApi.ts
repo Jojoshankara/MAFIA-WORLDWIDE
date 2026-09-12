@@ -181,7 +181,7 @@ export async function fetchSlides(): Promise<Slide[]> {
 export async function fetchSettings(): Promise<Partial<SiteSettings>> {
   const { data, error } = await requireSupabase()
     .from("site_settings")
-    .select("branding, hero, carousel")
+    .select("branding, hero, carousel, hero_draft, carousel_draft")
     .eq("id", true)
     .maybeSingle();
 
@@ -189,15 +189,25 @@ export async function fetchSettings(): Promise<Partial<SiteSettings>> {
   if (!data) return {};
 
   const branding = (data.branding ?? {}) as Partial<SiteSettings>;
+  /* Drafts come back as they were left. They used to be forced to null here,
+     which threw away whatever the owner had in progress the moment anything
+     re-read the settings. */
   return {
     ...branding,
     hero: { ...DEFAULT_HERO, ...((data.hero ?? {}) as Partial<HeroSettings>) },
-    heroDraft: null,
+    heroDraft: data.hero_draft
+      ? { ...DEFAULT_HERO, ...(data.hero_draft as Partial<HeroSettings>) }
+      : null,
     carousel: safeCarousel({
       ...DEFAULT_CAROUSEL,
       ...((data.carousel ?? {}) as Partial<CarouselSettings>),
     }),
-    carouselDraft: null,
+    carouselDraft: data.carousel_draft
+      ? safeCarousel({
+          ...DEFAULT_CAROUSEL,
+          ...(data.carousel_draft as Partial<CarouselSettings>),
+        })
+      : null,
   };
 }
 
@@ -308,19 +318,20 @@ export async function deleteProduct(id: string): Promise<void> {
 export async function saveSettings(
   settings: SiteSettings
 ): Promise<void> {
-  /* Branding is everything that is not the two config blobs, so a new copy
+  /* Branding is everything that is not the four config blobs, so a new copy
      field needs no migration here. */
-  const {
-    hero,
-    heroDraft: _draft,
-    carousel,
-    carouselDraft: _cdraft,
-    ...branding
-  } = settings;
+  const { hero, heroDraft, carousel, carouselDraft, ...branding } = settings;
 
-  const { error } = await requireSupabase()
-    .from("site_settings")
-    .upsert({ id: true, branding, hero, carousel });
+  const { error } = await requireSupabase().from("site_settings").upsert({
+    id: true,
+    branding,
+    hero,
+    carousel,
+    // Unpublished work is saved too. Discarding it here is what lost the
+    // owner's hero uploads: the file reached storage, the reference did not.
+    hero_draft: heroDraft,
+    carousel_draft: carouselDraft,
+  });
   if (error) throw error;
 }
 

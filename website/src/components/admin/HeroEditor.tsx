@@ -224,6 +224,7 @@ export default function HeroEditor() {
         label="Hero media"
         value={draft.media}
         onChange={(media) => set("media", media)}
+        folder="hero"
         help="Sits behind the headline. A 3D model gets its own half of the hero so visitors can turn it."
       />
 

@@ -17,7 +17,12 @@ import { BRAND } from "../config/brand";
 import { SEED_PRODUCTS, primaryImage } from "../data/products";
 import { DEFAULT_CAROUSEL, DEFAULT_HERO, safeCarousel } from "../config/hero";
 import * as auth from "../lib/authApi";
-import { safeStorage } from "../lib/safeStorage";
+import { reclaimLegacyStorage, safeStorage } from "../lib/safeStorage";
+
+/* Run before the store hydrates: a browser upgrading from the pre-database
+   build arrives with its storage already full, and the first thing it would
+   otherwise do is fail to save. */
+reclaimLegacyStorage("mafia-worldwide");
 import { supabaseConfigured } from "../lib/supabase";
 import {
   deleteProduct as apiDeleteProduct,
@@ -41,6 +46,59 @@ export type Theme = "light" | "dark";
 const WRITE_DEBOUNCE_MS = 700;
 const pendingWrites = new Map<string, ReturnType<typeof setTimeout>>();
 
+/**
+ * Reports how a write went.
+ *
+ * Set once the store exists, because the store is what holds the answer.
+ * A refused write used to reach `console.error` and nothing else, which the
+ * owner never sees — so as far as they could tell the edit had saved.
+ */
+let reportSave: (state: SaveState, message?: string) => void = () => {};
+type SaveState = "saving" | "saved" | "error";
+
+/** How long a "Saved" stays up before the indicator goes quiet again. */
+const SAVED_LINGER_MS = 2500;
+let savedTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Turn whatever the database threw into a sentence worth reading.
+ *
+ * PostgREST rejects as a plain object, not an Error, so an `instanceof`
+ * check alone falls through to something useless like "the shop refused
+ * the change" when the database has in fact said exactly what is wrong.
+ */
+function describeWriteFailure(err: unknown): string {
+  const e = err as { code?: string; message?: string } | null;
+  const code = e?.code;
+
+  if (code === "42501" || code === "PGRST301")
+    return "You are not signed in as the owner any more — sign in again on the owner panel and redo this change.";
+  if (code === "23505")
+    return "Something with that name or web address already exists.";
+  if (code === "23514")
+    return "The database rejected one of these values as out of range.";
+  if (code === "54000" || /too large|payload/i.test(e?.message ?? ""))
+    return "That is too large for the shop to store. Use a smaller file.";
+  if (/fetch|network|Failed to fetch/i.test(e?.message ?? ""))
+    return "The shop could not be reached. Check your connection and try again.";
+
+  return e?.message || "The shop refused the change.";
+}
+
+/** Runs a write and says how it went. Every path goes through here. */
+async function runWrite(key: string, run: () => Promise<void>) {
+  reportSave("saving");
+  try {
+    await run();
+    reportSave("saved");
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => reportSave("saved", "__idle"), SAVED_LINGER_MS);
+  } catch (err: unknown) {
+    console.error(`[store] could not save ${key}`, err);
+    reportSave("error", describeWriteFailure(err));
+  }
+}
+
 function debounceWrite(key: string, run: () => Promise<void>) {
   const existing = pendingWrites.get(key);
   if (existing) clearTimeout(existing);
@@ -48,13 +106,25 @@ function debounceWrite(key: string, run: () => Promise<void>) {
     key,
     setTimeout(() => {
       pendingWrites.delete(key);
-      void run().catch((err) => {
-        // Surfaced rather than swallowed: a refused write means the owner is
-        // looking at something the database did not accept.
-        console.error(`[store] could not save ${key}`, err);
-      });
+      void runWrite(key, run);
     }, WRITE_DEBOUNCE_MS)
   );
+}
+
+/**
+ * A write the owner asked for outright — Publish, Apply — which goes at once
+ * rather than waiting out a debounce they cannot see.
+ *
+ * Any pending debounced write for the same key is cancelled first, so a
+ * keystroke from a second ago cannot land after the publish and undo it.
+ */
+function writeNow(key: string, run: () => Promise<void>) {
+  const queued = pendingWrites.get(key);
+  if (queued) {
+    clearTimeout(queued);
+    pendingWrites.delete(key);
+  }
+  void runWrite(key, run);
 }
 
 // >>> EDIT: discount codes. "percent" takes % off, "flat" gives free shipping.
@@ -103,6 +173,14 @@ interface StoreState {
      catalogue meanwhile rather than an empty shop. */
   remoteStatus: "idle" | "loading" | "ready" | "offline";
   remoteError: string | null;
+
+  /* ---- whether the owner's last edit actually reached the database ----
+     An edit changes the screen immediately and is written a moment later.
+     When that write is refused the screen still shows the change, so
+     without this the owner is looking at something the shop never
+     received — which is exactly how an evening of work gets lost. */
+  saveState: "idle" | "saving" | "saved" | "error";
+  saveError: string | null;
   /** Pull catalogue, carousel and settings from the database. */
   loadRemote: () => Promise<void>;
 
@@ -244,6 +322,8 @@ export const useStore = create<StoreState>()(
       /* ---------- shared data ---------- */
       remoteStatus: "idle",
       remoteError: null,
+      saveState: "idle",
+      saveError: null,
       loadRemote: async () => {
         if (!supabaseConfigured) {
           set({ remoteStatus: "offline", remoteError: null });
@@ -437,13 +517,17 @@ export const useStore = create<StoreState>()(
       /* ---------- hero ---------- */
       /* The draft starts as a copy of what is live, so opening the editor
          and changing one field never blanks the other twelve. */
-      updateHeroDraft: (patch) =>
+      updateHeroDraft: (patch) => {
         set((s) => ({
           settings: {
             ...s.settings,
             heroDraft: { ...(s.settings.heroDraft ?? s.settings.hero), ...patch },
           },
-        })),
+        }));
+        // A draft is saved like anything else. It used to live only in
+        // memory, so a reload threw away everything not yet published.
+        debounceWrite("settings", () => get().persistSettings());
+      },
       publishHero: () => {
         set((s) => ({
           settings: {
@@ -453,20 +537,26 @@ export const useStore = create<StoreState>()(
           },
         }));
         /* Publishing is the deliberate act, so it goes straight away rather
-           than waiting out a debounce the owner cannot see. */
-        void get().persistSettings();
+           than waiting out a debounce the owner cannot see — and it reports
+           back, because a publish that the database refused is the single
+           worst thing to let pass in silence. */
+        writeNow("settings", () => get().persistSettings());
       },
-      discardHeroDraft: () =>
-        set((s) => ({ settings: { ...s.settings, heroDraft: null } })),
-      resetHero: () =>
-        set((s) => ({ settings: { ...s.settings, heroDraft: DEFAULT_HERO } })),
+      discardHeroDraft: () => {
+        set((s) => ({ settings: { ...s.settings, heroDraft: null } }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
+      resetHero: () => {
+        set((s) => ({ settings: { ...s.settings, heroDraft: DEFAULT_HERO } }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
 
       /* ---------- carousel settings ----------
          Same draft/apply shape as the hero: the owner tunes a copy and
          previews it, and visitors see nothing until Apply. Values are
          clamped on write as well as on read, so a bad number never enters
          the store and cannot reach the DOM through some other path later. */
-      updateCarouselDraft: (patch) =>
+      updateCarouselDraft: (patch) => {
         set((s) => ({
           settings: {
             ...s.settings,
@@ -475,7 +565,9 @@ export const useStore = create<StoreState>()(
               ...patch,
             }),
           },
-        })),
+        }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
       applyCarousel: () => {
         set((s) => ({
           settings: {
@@ -484,14 +576,18 @@ export const useStore = create<StoreState>()(
             carouselDraft: null,
           },
         }));
-        void get().persistSettings();
+        writeNow("settings", () => get().persistSettings());
       },
-      discardCarouselDraft: () =>
-        set((s) => ({ settings: { ...s.settings, carouselDraft: null } })),
-      resetCarousel: () =>
+      discardCarouselDraft: () => {
+        set((s) => ({ settings: { ...s.settings, carouselDraft: null } }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
+      resetCarousel: () => {
         set((s) => ({
           settings: { ...s.settings, carouselDraft: DEFAULT_CAROUSEL },
-        })),
+        }));
+        debounceWrite("settings", () => get().persistSettings());
+      },
 
       /* ---------- cart ---------- */
       cart: [],
@@ -859,6 +955,21 @@ export function computeTotals(lines: CartLine[], promo: string | null) {
     total: taxable + tax + shipping,
   };
 }
+
+/* Wired up now that the store exists. `__idle` is the signal that a "Saved"
+   has been shown long enough and the indicator should go quiet. */
+reportSave = (state, message) => {
+  if (state === "saved" && message === "__idle") {
+    // Only clear a "Saved". A write that failed since then must stay up.
+    if (useStore.getState().saveState === "saved")
+      useStore.setState({ saveState: "idle", saveError: null });
+    return;
+  }
+  useStore.setState({
+    saveState: state,
+    saveError: state === "error" ? message ?? null : null,
+  });
+};
 
 export function formatPrice(amount: number) {
   return (

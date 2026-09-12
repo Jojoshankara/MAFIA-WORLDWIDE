@@ -4,6 +4,8 @@ import { motion } from "framer-motion";
 import { CATEGORIES, slugify } from "../data/products";
 import { formatPrice, useStore } from "../store/useStore";
 import { useToast } from "../components/Toast";
+import { uploadMedia } from "../lib/mediaStorage";
+import SaveIndicator from "../components/admin/SaveIndicator";
 import type { Category, Colourway, Product } from "../types";
 import CarouselManager from "../components/admin/CarouselManager";
 import BrandingEditor from "../components/admin/BrandingEditor";
@@ -107,6 +109,7 @@ export default function Admin() {
   const [tab, setTab] = useState<Tab>("inventory");
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [draftError, setDraftError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
@@ -146,17 +149,27 @@ export default function Admin() {
     setDraftError(null);
   };
 
-  const pickImage = (file: File | undefined) => {
-    if (!file) return;
+  const pickImage = async (file: File | undefined) => {
+    if (!file || uploading) return;
     if (file.size > MAX_IMAGE_BYTES) {
       setDraftError(
-        `Image is ${(file.size / 1_000_000).toFixed(1)}MB — keep it under 1.2MB — every visitor downloads it with the page.`
+        `Image is ${(file.size / 1_000_000).toFixed(
+          1
+        )}MB — keep it under 1.2MB so the shop stays quick to load.`
       );
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setField("img", String(reader.result));
-    reader.readAsDataURL(file);
+    setUploading(true);
+    try {
+      const { url } = await uploadMedia(file, "products");
+      setField("img", url);
+    } catch (err) {
+      setDraftError(
+        err instanceof Error ? err.message : "That image could not be uploaded."
+      );
+    } finally {
+      setUploading(false);
+    }
   };
 
   const commitProduct = (e: React.FormEvent) => {
@@ -221,6 +234,7 @@ export default function Admin() {
 
   return (
     <div className="page-inner">
+      <SaveIndicator />
       <div className="page-head">
         <div>
           <h1 className="page-title">Owner Panel</h1>
@@ -755,7 +769,8 @@ export default function Admin() {
               type="file"
               accept="image/*"
               className="admin-file"
-              onChange={(e) => pickImage(e.target.files?.[0])}
+              disabled={uploading}
+              onChange={(e) => void pickImage(e.target.files?.[0])}
               aria-label="Product image"
             />
             {draft.img && (

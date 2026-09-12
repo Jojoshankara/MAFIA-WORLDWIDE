@@ -5208,3 +5208,53 @@ button.colour-dot.active {
     transition: none;
   }
 }
+
+/* ---------- owner panel: did that actually save? ----------
+   Sticky, because an edit the database refused matters wherever the
+   owner has scrolled to by the time the answer comes back. */
+.save-indicator {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  margin: 0 0 16px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+.save-indicator.is-saving {
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  color: var(--text-color);
+  /* Fixed rather than --dim-opacity: this is transient text that still has
+     to be readable, not chrome being pushed into the background. */
+  opacity: 0.7;
+}
+.save-indicator.is-saved {
+  background: rgba(34, 139, 84, 0.14);
+  border: 1px solid rgba(34, 139, 84, 0.3);
+  /* 6.4:1 on its own background. The lighter green this replaced measured
+     4.50:1 — a pass by four thousandths, at 12px, in capitals. */
+  color: #14603a;
+}
+/* Failure is the one that has to be read, so it is not in small caps. */
+.save-indicator.is-error {
+  background: rgba(190, 40, 40, 0.12);
+  border: 1px solid rgba(190, 40, 40, 0.35);
+  color: #a01b13;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 13px;
+}
+.save-indicator.is-error em {
+  font-style: normal;
+  opacity: 0.85;
+}
+html[data-theme="dark"] .save-indicator.is-saved {
+  color: #5fcf95;
+}
+html[data-theme="dark"] .save-indicator.is-error {
+  color: #ff9a92;
+}

@@ -100,3 +100,62 @@ export const safeStorage: Storage = {
     }
   },
 };
+
+/* ============================================================
+   RECLAIMING SPACE FROM THE OLD BUILD
+   Before the shop moved to Postgres, the entire catalogue —
+   including every product photograph and hero video as base64 —
+   was written to localStorage under this key. Browsers cap that
+   at about 5 MB, and once it was full every later write was
+   refused: uploads stopped saving and the banner said so.
+
+   A browser that ran that build still holds the blob, and
+   nothing shrinks it on its own, because the store only ever
+   overwrites the key when something it still keeps changes.
+   This trims it once, on the way past, keeping only the few
+   fields that genuinely belong to this device.
+   ============================================================ */
+
+/** What the store still keeps locally. Everything else is the server's. */
+const KEEP = ["theme", "cart", "wishlist", "recentlyViewed", "promo"];
+
+/** Beyond this, the value can only be data from the old build. */
+const IMPLAUSIBLE_BYTES = 64_000;
+
+export function reclaimLegacyStorage(key: string): void {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(key);
+  } catch {
+    return; // Storage unavailable; nothing to reclaim.
+  }
+  if (!raw || raw.length < IMPLAUSIBLE_BYTES) return;
+
+  try {
+    const parsed = JSON.parse(raw) as { state?: Record<string, unknown> };
+    const state = parsed.state ?? {};
+    const kept: Record<string, unknown> = {};
+    for (const field of KEEP) {
+      if (field in state) kept[field] = state[field];
+    }
+    // The version is deliberately left as it was, so the store's own
+    // migrations still run on what is kept.
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...parsed, state: kept })
+    );
+    console.info(
+      `[storage] reclaimed ${(raw.length / 1024).toFixed(
+        0
+      )}KB left behind by an earlier version`
+    );
+  } catch {
+    /* Unreadable, and too large to be anything this version wrote. Dropping
+       it costs a cart; keeping it costs every future save. */
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* Nothing further to try. */
+    }
+  }
+}

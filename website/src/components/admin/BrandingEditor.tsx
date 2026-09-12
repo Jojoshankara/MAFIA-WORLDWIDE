@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { DEFAULT_SETTINGS, useStore } from "../../store/useStore";
 import { useToast } from "../Toast";
 import type { SiteSettings } from "../../types";
+import { uploadMedia } from "../../lib/mediaStorage";
 
 const MAX_LOGO_BYTES = 400_000;
 
@@ -66,8 +67,13 @@ export default function BrandingEditor() {
   const logoRef = useRef<HTMLInputElement>(null);
   const faviconRef = useRef<HTMLInputElement>(null);
 
-  const pickAsset = (which: "logo" | "favicon", file: File | undefined) => {
-    if (!file) return;
+  const [busy, setBusy] = useState<"logo" | "favicon" | null>(null);
+
+  const pickAsset = async (
+    which: "logo" | "favicon",
+    file: File | undefined
+  ) => {
+    if (!file || busy) return;
     if (file.size > MAX_LOGO_BYTES) {
       setError(
         `${file.name} is ${(file.size / 1000).toFixed(
@@ -76,13 +82,21 @@ export default function BrandingEditor() {
       );
       return;
     }
-    setError(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      updateSettings({ [which]: String(reader.result) } as Partial<SiteSettings>);
+    setBusy(which);
+    try {
+      const { url } = await uploadMedia(file, "branding");
+      setError(null);
+      updateSettings({ [which]: url } as Partial<SiteSettings>);
       toast(which === "logo" ? "Logo updated" : "Favicon updated");
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      // Said out loud. Silently keeping the old logo is how the owner ends
+      // up believing they changed something they did not.
+      setError(
+        err instanceof Error ? err.message : `${file.name} could not be uploaded.`
+      );
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
@@ -157,7 +171,8 @@ export default function BrandingEditor() {
             type="file"
             accept="image/*"
             className="admin-file"
-            onChange={(e) => pickAsset("logo", e.target.files?.[0])}
+            disabled={busy !== null}
+            onChange={(e) => void pickAsset("logo", e.target.files?.[0])}
             aria-label="Upload logo"
           />
           {settings.logo && (
@@ -187,7 +202,8 @@ export default function BrandingEditor() {
             type="file"
             accept="image/*"
             className="admin-file"
-            onChange={(e) => pickAsset("favicon", e.target.files?.[0])}
+            disabled={busy !== null}
+            onChange={(e) => void pickAsset("favicon", e.target.files?.[0])}
             aria-label="Upload favicon"
           />
           {settings.favicon && (
@@ -207,8 +223,8 @@ export default function BrandingEditor() {
         {error && <div className="field-error">{error}</div>}
 
         <p className="admin-side-note">
-          Assets are saved into the page as data URLs, which every visitor
-          downloads — so keep them under
+          Assets go to the shop's media library and are served from there,
+          cached — so keep them under
           400KB. The logo keeps its existing sizing and theme inversion, and the
           favicon updates the browser tab immediately.
         </p>

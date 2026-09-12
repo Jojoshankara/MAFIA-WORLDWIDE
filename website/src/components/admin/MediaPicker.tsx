@@ -3,19 +3,17 @@ import type { MediaKind, SlideMedia } from "../../types";
 import {
   MEDIA_ACCEPT,
   MEDIA_LABELS,
-  MEDIA_LIMITS,
-  detectKind,
   detectKindFromSrc,
-  formatBytes,
 } from "../../lib/media";
+import { UploadError, uploadMedia } from "../../lib/mediaStorage";
 import MediaFrame from "../media/MediaFrame";
 
 /* ============================================================
    MEDIA PICKER
    One uploader for every media kind, shared by the hero editor
-   and the carousel manager. Files become data URLs in this
-   browser's storage — the same mechanism the logo, favicon and
-   product photo uploads already use.
+   and the carousel manager. Files go to the shop's storage
+   bucket and what is kept here is the URL, so a large hero video
+   no longer has to fit inside a row — or inside this browser.
    ============================================================ */
 
 interface MediaPickerProps {
@@ -24,6 +22,8 @@ interface MediaPickerProps {
   onChange: (media: SlideMedia | null) => void;
   /** Extra guidance under the field. */
   help?: string;
+  /** Groups uploads inside the bucket: "hero", "slides", "branding". */
+  folder?: string;
 }
 
 export default function MediaPicker({
@@ -31,44 +31,36 @@ export default function MediaPicker({
   value,
   onChange,
   help,
+  folder = "slides",
 }: MediaPickerProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const posterRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [urlDraft, setUrlDraft] = useState("");
+  /** What is uploading, so the owner is not left wondering. */
+  const [busy, setBusy] = useState<"media" | "poster" | null>(null);
 
   const kind: MediaKind | null = value ? value.kind : null;
 
-  const read = (file: File, onDone: (dataUrl: string) => void) => {
-    const reader = new FileReader();
-    reader.onload = () => onDone(String(reader.result));
-    reader.onerror = () => setError(`${file.name} could not be read.`);
-    reader.readAsDataURL(file);
+  /** Every upload reports its own failure. Silence was the old bug. */
+  const send = async (file: File, run: (url: string, k: MediaKind) => void) => {
+    try {
+      const { url, kind: detected } = await uploadMedia(file, folder);
+      setError(null);
+      run(url, detected);
+    } catch (err) {
+      setError(
+        err instanceof UploadError || err instanceof Error
+          ? err.message
+          : `${file.name} could not be uploaded.`
+      );
+    }
   };
 
-  const pick = (file: File | undefined) => {
-    if (!file) return;
-    const detected = detectKind(file.name, file.type);
-    if (!detected) {
-      setError(
-        `${file.name} isn't a format this site can show. Use an image, video, GIF, Lottie .json, or a .glb / .gltf model.`
-      );
-      return;
-    }
-    const cap = MEDIA_LIMITS[detected];
-    if (file.size > cap) {
-      // "3D model" must keep its capital D, so only the first word is lowered.
-      const noun =
-        detected === "model3d" ? "3D model" : MEDIA_LABELS[detected].toLowerCase();
-      setError(
-        `${file.name} is ${formatBytes(file.size)} — keep ${noun} files under ${formatBytes(
-          cap
-        )}. Media is saved into the page itself, so every visitor downloads it — keep it small.`
-      );
-      return;
-    }
-    setError(null);
-    read(file, (src) =>
+  const pick = async (file: File | undefined) => {
+    if (!file || busy) return;
+    setBusy("media");
+    await send(file, (src, detected) =>
       onChange({
         src,
         kind: detected,
@@ -79,24 +71,18 @@ export default function MediaPicker({
         loop: value?.loop ?? true,
       })
     );
+    setBusy(null);
   };
 
-  const pickPoster = (file: File | undefined) => {
-    if (!file || !value) return;
+  const pickPoster = async (file: File | undefined) => {
+    if (!file || !value || busy) return;
     if (!file.type.startsWith("image/")) {
       setError("The still frame has to be an image.");
       return;
     }
-    if (file.size > MEDIA_LIMITS.image) {
-      setError(
-        `Still frame is ${formatBytes(file.size)} — keep it under ${formatBytes(
-          MEDIA_LIMITS.image
-        )}.`
-      );
-      return;
-    }
-    setError(null);
-    read(file, (src) => onChange({ ...value, poster: src }));
+    setBusy("poster");
+    await send(file, (src) => onChange({ ...value, poster: src }));
+    setBusy(null);
   };
 
   /* A hosted file avoids the browser storage limit entirely — the right
@@ -141,8 +127,12 @@ export default function MediaPicker({
           type="file"
           accept={MEDIA_ACCEPT}
           className="admin-file"
-          onChange={(e) => pick(e.target.files?.[0])}
+          disabled={busy !== null}
+          onChange={(e) => void pick(e.target.files?.[0])}
         />
+        {busy === "media" && (
+          <span className="media-picker-kind">Uploading…</span>
+        )}
         {value && (
           <button type="button" className="link-btn" onClick={clear}>
             Remove media
@@ -195,8 +185,10 @@ export default function MediaPicker({
                 type="file"
                 accept="image/*"
                 className="admin-file"
-                onChange={(e) => pickPoster(e.target.files?.[0])}
+                disabled={busy !== null}
+                onChange={(e) => void pickPoster(e.target.files?.[0])}
               />
+              {busy === "poster" && <div className="field-help">Uploading…</div>}
               {value.poster && (
                 <button
                   type="button"
@@ -250,9 +242,9 @@ export default function MediaPicker({
       <div className="field-help">
         {help ??
           "Images, video, GIFs, Lottie .json animations and .glb / .gltf 3D models."}{" "}
-        Uploads are saved into the slide itself, so every visitor downloads
-        them with the page — for anything large, host the file
-        and paste its link instead.
+        Uploads go to the shop's own media library, so they are not limited
+        by this browser and every visitor gets them from a cache rather than
+        inside the page. Or paste a link to a file hosted elsewhere.
       </div>
     </div>
   );
