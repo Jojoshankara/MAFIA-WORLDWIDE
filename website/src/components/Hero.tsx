@@ -66,7 +66,11 @@ export default function Hero({
   onCta,
   ctaAsButton = false,
 }: HeroProps) {
-  if (!hero.enabled) return null;
+  /* A switched-off hero renders nothing on the site — but in the owner's
+     preview it must still be drawn, or they are designing something they
+     cannot see. The panel puts a "switched off" note over the top, so the
+     state is still obvious. */
+  if (!hero.enabled && !preview) return null;
 
   const hasMedia = !!hero.media?.src;
   // A 3D model is interactive, so the copy must not sit on top of it and eat
