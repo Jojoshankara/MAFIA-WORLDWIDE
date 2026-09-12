@@ -451,13 +451,31 @@ export const useStore = create<StoreState>()(
         debounceWrite("slides", () => get().persistSlides());
       },
 
+      /* ---- guard on both writers ----
+         Until `loadRemote` has finished, the store still holds the packaged
+         seed data it starts up with. Writing that to the database replaces
+         the real shop with the demo one: `replaceSlides` deletes every row
+         before inserting, and the seed slides carry local ids rather than
+         database ones, so they land with no product, no headline and no
+         media — the blank "Untitled slide" cards. A write can only be
+         trusted once what is in memory came from the database. */
       persistSlides: async () => {
         if (!supabaseConfigured) return;
+        if (get().remoteStatus !== "ready") {
+          throw new Error(
+            "The shop has not finished loading yet — reload the page and try again."
+          );
+        }
         await apiReplaceSlides(get().slides);
       },
 
       persistSettings: async () => {
         if (!supabaseConfigured) return;
+        if (get().remoteStatus !== "ready") {
+          throw new Error(
+            "The shop has not finished loading yet — reload the page and try again."
+          );
+        }
         await apiSaveSettings(get().settings);
       },
       syncSlidesWithCatalog: () => {
