@@ -12,6 +12,7 @@ import BrandingEditor from "../components/admin/BrandingEditor";
 import BackupPanel from "../components/admin/BackupPanel";
 import HeroEditor from "../components/admin/HeroEditor";
 import ProductEditor from "../components/admin/ProductEditor";
+import ProductPageEditor from "../components/admin/ProductPageEditor";
 
 /** Named colourways the owner can pick by name when adding a piece. */
 const PALETTE: Record<string, Colourway> = {
@@ -112,6 +113,8 @@ export default function Admin() {
   const [uploading, setUploading] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** Which product's customer-facing page is open in the live editor. */
+  const [pageId, setPageId] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
 
   useEffect(() => {
@@ -534,6 +537,12 @@ export default function Admin() {
                             </button>
                             <button
                               className="link-btn"
+                              onClick={() => setPageId(p.id)}
+                            >
+                              Page
+                            </button>
+                            <button
+                              className="link-btn"
                               onClick={() => setConfirmId(p.id)}
                             >
                               Remove
@@ -876,6 +885,14 @@ export default function Admin() {
           )}
         </motion.div>
       )}
+
+      {pageId && (() => {
+        const target = catalog.find((p) => p.id === pageId);
+        if (!target) return null;
+        return (
+          <ProductPageEditor product={target} onClose={() => setPageId(null)} />
+        );
+      })()}
 
       {editingId && (() => {
         const target = catalog.find((p) => p.id === editingId);

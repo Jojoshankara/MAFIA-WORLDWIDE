@@ -1,5 +1,10 @@
 import { requireSupabase, supabase } from "./supabase";
 import type {
+  CareInstructions,
+  ProductImage,
+  ProductSpec,
+  ProductVariant,
+  SizeGuide,
   CarouselSettings,
   Order,
   Category,
@@ -59,6 +64,35 @@ interface ProductRow {
   is_new: boolean;
   position: number;
   product_colourways?: ColourwayRow[] | null;
+
+  /* ---- the detail page ---- */
+  currency?: string | null;
+  model_height?: string | null;
+  sample_size?: string | null;
+  back_link?: string | null;
+  specs?: ProductSpec[] | null;
+  size_guide?: Partial<SizeGuide> | null;
+  care?: Partial<CareInstructions> | null;
+  product_images?: ProductImageRow[] | null;
+  product_variants?: ProductVariantRow[] | null;
+  product_recommendations?: { recommended_id: string; position: number }[] | null;
+}
+
+interface ProductImageRow {
+  id: string;
+  url: string;
+  alt: string;
+  focal_x: number;
+  focal_y: number;
+  scale: number;
+  position: number;
+}
+
+interface ProductVariantRow {
+  size: string;
+  visible: boolean;
+  in_stock: boolean;
+  position: number;
 }
 
 interface SlideRow {
@@ -76,6 +110,22 @@ interface SlideRow {
   visible: boolean;
   position: number;
 }
+
+/**
+ * Everything a product needs to render, in one query.
+ *
+ * Named once because there are three call sites, and a read that
+ * forgot a relation would not fail — it would quietly return a
+ * product whose detail page looked unedited.
+ */
+const SELECT_PRODUCT =
+  "*, product_colourways(*), product_images(*), product_variants(*), " +
+  /* `product_recommendations` points at `products` twice — once for the
+     product that owns the list and once for the product being
+     recommended — so the relationship has to be named. Without it
+     PostgREST refuses the whole query rather than guessing, and the
+     shop falls back to the packaged catalogue with a 300 in the log. */
+  "product_recommendations!product_recommendations_product_id_fkey(recommended_id, position)";
 
 /* ---------- row -> app ---------- */
 
@@ -118,6 +168,61 @@ export function toProduct(row: ProductRow): Product {
     tags: row.tags ?? [],
     stock: row.stock,
     isNew: row.is_new,
+
+    /* ---- detail page ----
+       Left undefined rather than defaulted when the database has
+       nothing, so the page can tell "the owner set this to empty"
+       apart from "the owner has not been here yet" and fall back. */
+    currency: (row.currency as Product["currency"]) ?? "GHS",
+    modelHeight: row.model_height ?? undefined,
+    sampleSize: row.sample_size ?? undefined,
+    backLink: row.back_link ?? undefined,
+    specs: row.specs?.length ? row.specs : undefined,
+    images: row.product_images?.length
+      ? row.product_images
+          .slice()
+          .sort((a, b) => a.position - b.position)
+          .map((i) => ({
+            id: i.id,
+            url: i.url,
+            alt: i.alt ?? "",
+            focalX: i.focal_x ?? 0.5,
+            focalY: i.focal_y ?? 0.5,
+            scale: i.scale ?? 1,
+          }))
+      : undefined,
+    variants: row.product_variants?.length
+      ? row.product_variants
+          .slice()
+          .sort((a, b) => a.position - b.position)
+          .map((v) => ({
+            size: v.size,
+            visible: v.visible,
+            inStock: v.in_stock,
+          }))
+      : undefined,
+    sizeGuide: row.size_guide && Object.keys(row.size_guide).length
+      ? {
+          notes: row.size_guide.notes ?? "",
+          columns: row.size_guide.columns ?? [],
+          rows: row.size_guide.rows ?? [],
+        }
+      : undefined,
+    care: row.care && Object.keys(row.care).length
+      ? {
+          composition: row.care.composition ?? "",
+          washing: row.care.washing ?? "",
+          drying: row.care.drying ?? "",
+          ironing: row.care.ironing ?? "",
+          other: row.care.other ?? "",
+        }
+      : undefined,
+    recommendations: row.product_recommendations?.length
+      ? row.product_recommendations
+          .slice()
+          .sort((a, b) => a.position - b.position)
+          .map((r) => r.recommended_id)
+      : undefined,
   };
 }
 
@@ -153,12 +258,12 @@ function toSlide(row: SlideRow): Slide {
 export async function fetchCatalog(): Promise<Product[]> {
   const { data, error } = await requireSupabase()
     .from("products")
-    .select("*, product_colourways(*)")
+    .select(SELECT_PRODUCT)
     .order("position", { ascending: true })
     .order("created_at", { ascending: false });
 
   if (error) throw error;
-  return (data as ProductRow[]).map(toProduct);
+  return (data as unknown as ProductRow[]).map(toProduct);
 }
 
 export async function fetchSlides(): Promise<Slide[]> {
@@ -247,11 +352,11 @@ export async function insertProduct(product: Product): Promise<Product> {
 
   const { data: full, error: readErr } = await db
     .from("products")
-    .select("*, product_colourways(*)")
+    .select(SELECT_PRODUCT)
     .eq("id", data.id)
     .single();
   if (readErr) throw readErr;
-  return toProduct(full as ProductRow);
+  return toProduct(full as unknown as ProductRow);
 }
 
 export async function updateProduct(
@@ -558,4 +663,150 @@ export async function restoreToDatabase(payload: {
   await replaceSlides(payload.slides);
 
   return { updated, inserted };
+}
+
+/* ============================================================
+   THE DETAIL PAGE, WRITTEN BACK
+   The admin panel edits a whole Product and saves it here. The
+   three lists are replaced rather than diffed: they are short,
+   the owner reorders them constantly, and a diff that got the
+   order wrong would be a subtler bug than a rewrite can produce.
+   ============================================================ */
+
+/**
+ * Fields on `products` itself that the editor can change.
+ *
+ * This deliberately includes the four the general tab edits — title,
+ * price, category and description. They are not "detail page" fields,
+ * but the editor offers them, and an editor that shows a field it does
+ * not save is worse than one that never showed it: the owner types a
+ * new price, sees it in the preview, publishes, and the shop keeps the
+ * old one without a word.
+ */
+export async function saveProductDetail(
+  id: string,
+  product: Product
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from("products")
+    .update({
+      name: product.name,
+      category: product.category,
+      description: product.desc,
+      details: product.details,
+      price_minor: toMinor(product.price),
+      currency: product.currency ?? "GHS",
+      model_height: product.modelHeight ?? null,
+      sample_size: product.sampleSize ?? null,
+      back_link: product.backLink ?? null,
+      specs: product.specs ?? [],
+      size_guide: product.sizeGuide ?? {},
+      care: product.care ?? {},
+    })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function replaceImages(
+  productId: string,
+  images: ProductImage[]
+): Promise<void> {
+  const db = requireSupabase();
+  const { error: delErr } = await db
+    .from("product_images")
+    .delete()
+    .eq("product_id", productId);
+  if (delErr) throw delErr;
+
+  if (!images.length) return;
+  const { error } = await db.from("product_images").insert(
+    images.map((img, i) => ({
+      product_id: productId,
+      url: img.url,
+      alt: img.alt ?? "",
+      focal_x: clamp01(img.focalX),
+      focal_y: clamp01(img.focalY),
+      scale: Math.min(2, Math.max(0.5, img.scale ?? 1)),
+      position: i,
+    }))
+  );
+  if (error) throw error;
+}
+
+export async function replaceVariants(
+  productId: string,
+  variants: ProductVariant[]
+): Promise<void> {
+  const db = requireSupabase();
+  const { error: delErr } = await db
+    .from("product_variants")
+    .delete()
+    .eq("product_id", productId);
+  if (delErr) throw delErr;
+
+  if (!variants.length) return;
+  const { error } = await db.from("product_variants").insert(
+    variants.map((v, i) => ({
+      product_id: productId,
+      size: v.size,
+      visible: v.visible,
+      in_stock: v.inStock,
+      position: i,
+    }))
+  );
+  if (error) throw error;
+
+  /* `products.sizes` stays in step because the grid, the cart and
+     search all still read it. Only sizes a customer can actually
+     choose belong in it. */
+  const visible = variants.filter((v) => v.visible).map((v) => v.size);
+  const { error: sizeErr } = await db
+    .from("products")
+    .update({ sizes: visible })
+    .eq("id", productId);
+  if (sizeErr) throw sizeErr;
+}
+
+export async function replaceRecommendations(
+  productId: string,
+  ids: string[]
+): Promise<void> {
+  const db = requireSupabase();
+  const { error: delErr } = await db
+    .from("product_recommendations")
+    .delete()
+    .eq("product_id", productId);
+  if (delErr) throw delErr;
+
+  /* Six is the cap the page is designed around, and a product can
+     never recommend itself — the database says so too, but failing
+     here gives the owner a message instead of an error code. */
+  const clean = ids
+    .filter((id, i, all) => id !== productId && all.indexOf(id) === i)
+    .slice(0, 6);
+  if (!clean.length) return;
+
+  const { error } = await db.from("product_recommendations").insert(
+    clean.map((recommended_id, i) => ({
+      product_id: productId,
+      recommended_id,
+      position: i,
+    }))
+  );
+  if (error) throw error;
+}
+
+function clamp01(n: number): number {
+  return Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0.5));
+}
+
+/** Everything the detail page owns, saved together. */
+export async function saveProductPage(product: Product): Promise<void> {
+  if (!isUuid(product.id)) {
+    throw new Error("This product has not been saved to the shop yet.");
+  }
+  await saveProductDetail(product.id, product);
+  await replaceImages(product.id, product.images ?? []);
+  await replaceVariants(product.id, product.variants ?? []);
+  await replaceRecommendations(product.id, product.recommendations ?? []);
 }

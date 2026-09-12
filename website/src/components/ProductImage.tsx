@@ -24,11 +24,19 @@ export default function ProductImage({
   className,
   adjust,
   frameAspect,
+  style,
+  eager = false,
 }: {
   src: string;
   alt?: string;
   className?: string;
   adjust?: ImageAdjust;
+  /** Extra placement, e.g. a focal point set by the owner. Merged over
+      the saved tweak rather than replacing it. */
+  style?: CSSProperties;
+  /** Fetch immediately instead of waiting for the viewport. Only the
+      frame a page opens on should ask for this. */
+  eager?: boolean;
   /**
    * When set, the photo is sized by the garment in it rather than by its own
    * canvas, so products sit at a consistent scale beside one another. Only
@@ -51,5 +59,14 @@ export default function ProductImage({
       />
     );
   }
-  return <img src={src} alt={alt} className={className} style={adjustStyle(a)} />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      style={{ ...adjustStyle(a), ...style }}
+    />
+  );
 }

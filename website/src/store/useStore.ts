@@ -32,6 +32,7 @@ import {
   fetchMyOrders,
   insertProduct as apiInsertProduct,
   placeOrder as apiPlaceOrder,
+  saveProductPage as apiSaveProductPage,
   restoreToDatabase,
   replaceSlides as apiReplaceSlides,
   saveSettings as apiSaveSettings,
@@ -188,6 +189,15 @@ interface StoreState {
   catalog: Product[];
   addProduct: (product: Product) => void;
   updateProduct: (id: string, patch: Partial<Product>) => void;
+  /**
+   * Save everything the detail page owns — copy, images, sizes and
+   * recommendations — and reflect it locally.
+   *
+   * One action rather than four so the admin panel cannot save half a page,
+   * and so the storefront and the preview are never looking at different
+   * versions of the same product.
+   */
+  saveProductPage: (product: Product) => Promise<void>;
   removeProduct: (id: string) => void;
   resetCatalog: () => void;
 
@@ -399,6 +409,21 @@ export const useStore = create<StoreState>()(
           throw err;
         }
       },
+      saveProductPage: async (product) => {
+        set((s) => ({
+          catalog: s.catalog.map((p) => (p.id === product.id ? product : p)),
+        }));
+        if (!supabaseConfigured) return;
+        try {
+          await apiSaveProductPage(product);
+        } catch (err) {
+          /* Put the screen back to what the shop actually holds rather than
+             leaving the owner editing a version that was refused. */
+          await get().loadRemote();
+          throw err;
+        }
+      },
+
       removeProduct: async (id) => {
         /* The database first: if it refuses, nothing should disappear from
            the screen as though it had worked. */

@@ -223,10 +223,15 @@ body.lock-scroll {
 }
 
 /* Nothing may scroll the page sideways. A carousel that overflows its own
-   box is a bug to fix in the carousel, not something the page absorbs. */
+   box is a bug to fix in the carousel, not something the page absorbs.
+
+   `clip` rather than `hidden`. They look identical, but `hidden` makes
+   the element a scroll container, and a scroll container on <body>
+   silently breaks `position: sticky` for every descendant on the site —
+   which is what it had been doing to the product page's two panels. */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 a {
@@ -3601,16 +3606,28 @@ button.colour-dot.active {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr) 340px;
   gap: 0;
-  background: var(--fill-color);
-  border-bottom: 1px solid var(--hairline);
+  /* Stretch, not start. A sticky child can only travel inside its own
+     column, so a column sized to its content has nowhere to pin — the
+     panel simply scrolls away. Stretching makes every column as tall
+     as the photographs beside it, which is the room sticky needs. */
   align-items: stretch;
-  /* The stage is locked to the viewport. Because it no longer grows with the
-     number of shots, the reel inside it scrolls on its own — and the page
-     scrolls only when the pointer is outside it. --pdp-top is the sticky
-     header's height. */
-  --pdp-top: 96px;
-  height: calc(100vh - var(--pdp-top));
-  overflow: hidden;
+  /* The page background, not a surface of its own. The garment is
+     meant to float on the same white the rest of the shop uses. */
+  background: var(--page);
+  /* How far below the top of the window the two side panels pin. */
+  --pdp-top: 84px;
+}
+
+/* The centre column drives the page.
+   It used to be the other way round: the stage was locked to the
+   viewport and the reel scrolled inside it, which meant the page
+   had two scrollbars, the wheel did different things depending on
+   where the pointer was, and a phone had to be special-cased out
+   of it. Letting the photographs make the page tall is both
+   simpler and what a reader expects. */
+.pdp-reel {
+  display: flex;
+  flex-direction: column;
 }
 
 .pdp-col {
@@ -3620,27 +3637,25 @@ button.colour-dot.active {
 /* Sticky is what decouples the columns: the reel scrolls with the page while
    the sidebars pin, then release naturally once the stage ends. No scroll
    listener needed, so it never fights the browser's own momentum. */
+/* Sticky is what decouples the columns: the centre scrolls with the
+   page while the sidebars pin, then release naturally once the stage
+   ends. No scroll listener, so it never fights the browser's own
+   momentum — and no nested scroller for a gesture to get caught in. */
 .pdp-sticky {
-  /* Each panel fills its column, and scrolls internally only if its own
-     content is taller than the stage.
-     Deliberately NOT overscroll-behavior: contain — `contain` blocks the
-     wheel from reaching the page even when the panel has nothing to scroll,
-     which left gestures over the sidebars doing nothing at all. Chaining is
-     what makes a gesture here move the page. */
-  height: 100%;
+  position: sticky;
+  top: var(--pdp-top);
   padding: 36px 28px 40px;
+  /* Never taller than the space it pins in, so a long specification
+     list cannot push the buy button off the screen. */
+  max-height: calc(100vh - var(--pdp-top) - 16px);
   overflow-y: auto;
   overscroll-behavior-y: auto;
   scrollbar-width: thin;
 }
 
-.pdp-left .pdp-sticky {
-  border-right: 1px solid var(--hairline);
-}
-
-.pdp-right .pdp-sticky {
-  border-left: 1px solid var(--hairline);
-}
+/* No rules between the columns. Space separates them, which is the
+   whole point of the layout — a border here would put the garment
+   back in a box. */
 
 /* ---- left panel ---- */
 .pdp-back {
@@ -3960,6 +3975,10 @@ button.colour-dot.active {
     scroll-snap-align: center;
   }
   .pdp-sticky {
+    /* Sticky is a desktop idea: it exists so a tall centre column can
+       scroll past two short ones. On a phone there is one column, so
+       pinning a panel just parks it over the content below it. */
+    position: static;
     height: auto;
     max-height: none;
     overflow: visible;
@@ -5682,5 +5701,782 @@ html[data-theme="dark"] .search-bar {
   .btn-ghost:hover:not(:disabled),
   .payment-method-btn:hover {
     transform: none;
+  }
+}
+
+/* ==========================================
+   31. PRODUCT DETAIL PAGE
+   The garment floats on the page; nothing frames it. Every
+   surface here is the page colour, and separation comes from
+   space and type rather than from boxes.
+   ========================================== */
+
+/* ---- left column: what the garment is ---- */
+.pdp-fit-line {
+  margin: 0 0 20px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.pdp-specs {
+  margin: 28px 0 0;
+  display: grid;
+  gap: 10px;
+}
+
+.pdp-spec {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  padding-bottom: 10px;
+  /* The one hairline on this column: it separates rows of a table,
+     which is a job whitespace alone does badly. */
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.pdp-spec dt {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding-top: 2px;
+}
+
+.pdp-spec dd {
+  margin: 0;
+}
+
+/* ---- a sold-out size ----
+   Struck through as well as dimmed, so the state does not rest on
+   colour alone. The aria-label says it too. */
+.size-pill.is-out {
+  opacity: 0.38;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.size-pill.is-out:hover {
+  background: transparent;
+}
+
+/* ---- the two utility controls ----
+   Borderless by request: a link, not a button. */
+.pdp-util-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-color);
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.pdp-util-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.pdp-utils {
+  margin-top: 18px;
+  display: flex;
+  gap: 20px;
+}
+
+.pdp-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* ==========================================
+   32. DRAWER
+   ========================================== */
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 121;
+  width: min(460px, 100vw);
+  background: var(--page);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--elev-3);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.drawer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.drawer-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.drawer-x {
+  background: none;
+  border: none;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text-color);
+  padding: 6px;
+}
+
+.drawer-body {
+  padding: 24px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.drawer-prose {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.drawer-table-wrap {
+  overflow-x: auto;
+}
+
+.drawer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.drawer-table th,
+.drawer-table td {
+  text-align: left;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--hairline-soft);
+  white-space: nowrap;
+}
+
+.drawer-table thead th {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.drawer-defs {
+  margin: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.drawer-defs dt {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+}
+
+.drawer-defs dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* ==========================================
+   33. RECOMMENDATIONS
+   Frameless. The same language as the shop grid, so the two
+   sections read as one shop rather than two.
+   ========================================== */
+.rec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px 32px;
+  margin-top: 8px;
+}
+
+.rec-item {
+  position: relative;
+}
+
+.rec-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rec-media {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* No plate, no card, no border — the cutout sits on the page. */
+  background: transparent;
+}
+
+.rec-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 8%;
+  filter: var(--float-shadow);
+  transition: transform 0.45s ease-in-out;
+}
+
+.rec-link:hover .rec-media img {
+  transform: scale(1.03);
+}
+
+.rec-new {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  background: var(--surface-inverse);
+  color: var(--on-inverse);
+}
+
+.rec-wish {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-color);
+  opacity: 0.55;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.rec-wish:hover,
+.rec-wish[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.rec-wish svg {
+  width: 17px;
+  height: 17px;
+}
+
+.rec-info {
+  text-align: center;
+  margin-top: 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.rec-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.rec-meta {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.rec-dots {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+
+.rec-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+}
+
+.rec-price {
+  font-size: 12px;
+}
+
+/* ==========================================
+   34. RECOMMENDATIONS AND DRAWERS ON SMALLER SCREENS
+   The stage itself already has a phone layout further up — the
+   reel turns sideways there and the columns reorder so the price
+   and the button come before the fabric notes. Only the two
+   pieces added with the detail page need their own rules.
+   ========================================== */
+@media (max-width: 900px) {
+  .rec-grid {
+    /* A horizontal snap feed rather than a cramped three-up grid. */
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline-start: 20px;
+    gap: 20px;
+    scrollbar-width: none;
+    padding-bottom: 8px;
+  }
+
+  .rec-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rec-item {
+    flex: 0 0 60%;
+    scroll-snap-align: start;
+  }
+
+  .drawer-panel {
+    /* A sheet rather than a side panel: full width, and the close
+       control stays within a thumb's reach. */
+    left: 0;
+    width: 100vw;
+    max-height: 88vh;
+    top: auto;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 560px) {
+  .rec-item {
+    flex: 0 0 72%;
+  }
+}
+
+/* ==========================================
+   35. PRODUCT PAGE EDITOR
+   Controls beside the real page. The preview is not a panel
+   showing a likeness of the shop — it is the shop's own
+   component, so it needs a frame that gets out of its way and
+   changes nothing about how it renders.
+   ========================================== */
+.ppe {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  background: var(--page);
+  display: flex;
+  flex-direction: column;
+}
+
+.ppe-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--hairline);
+  flex-wrap: wrap;
+}
+
+.ppe-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ppe-bar-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ppe-save {
+  width: auto;
+  padding: 0 22px;
+}
+
+.ppe-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(340px, 420px) 1fr;
+}
+
+.ppe-controls {
+  overflow-y: auto;
+  padding: 20px 22px 60px;
+  border-right: 1px solid var(--hairline);
+}
+
+.ppe-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 26px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.ppe-fields {
+  display: grid;
+  gap: 18px;
+}
+
+.ppe-field {
+  display: grid;
+  gap: 6px;
+}
+
+.field-label-text {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ppe-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.ppe-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ppe-row .admin-input {
+  flex: 1;
+  min-width: 90px;
+}
+
+.ppe-reorder {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ppe-reorder .chip {
+  padding: 5px 9px;
+  min-width: 30px;
+}
+
+/* ---- images ---- */
+.ppe-image {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.ppe-image-thumb {
+  position: relative;
+  width: 66px;
+  height: 84px;
+  flex-shrink: 0;
+  background: var(--surface-sunken);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.ppe-image-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.ppe-image-n {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  background: var(--surface-inverse);
+  color: var(--on-inverse);
+}
+
+.ppe-image-fields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.ppe-sliders {
+  display: grid;
+  gap: 4px;
+}
+
+.ppe-slider {
+  display: grid;
+  gap: 2px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ppe-slider input {
+  width: 100%;
+}
+
+/* ---- sizes and recommendations ---- */
+.ppe-variant {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline-soft);
+  flex-wrap: wrap;
+}
+
+.ppe-variant-size {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  min-width: 34px;
+}
+
+.ppe-rec-name {
+  flex: 1;
+  font-size: 12px;
+}
+
+.ppe-size-add {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ---- the preview ---- */
+.ppe-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--page);
+}
+
+.ppe-preview-label {
+  padding: 8px 16px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.ppe-preview-frame {
+  flex: 1;
+  overflow-y: auto;
+  /* A containing block, so the page's own sticky columns stick to
+     this frame rather than to the window behind the editor. */
+  position: relative;
+}
+
+/* The page inside the preview must not try to be full-height or
+   fixed — it is a panel now, not the window. */
+.ppe-preview-frame .pdp.is-preview .pdp-sticky {
+  position: sticky;
+  top: 12px;
+}
+
+/* ---- the editor on smaller screens ----
+   Controls first, preview under them. An editor that only works on
+   a desktop is an editor the owner cannot use from the shop floor. */
+@media (max-width: 1024px) {
+  .ppe-split {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    overflow-y: auto;
+  }
+
+  .ppe-controls {
+    border-right: none;
+    border-bottom: 1px solid var(--hairline);
+    overflow: visible;
+    padding-bottom: 24px;
+  }
+
+  .ppe-preview-frame {
+    overflow: visible;
+    min-height: 70vh;
+  }
+}
+
+/* ==========================================
+   36. THE STORE HEADER
+   Transparent by design. No fill, no border, no shadow — the
+   product imagery is meant to run underneath it, and the
+   wordmark is meant to sit on top of that imagery rather than
+   on a bar above it.
+   ========================================== */
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* Above the page, below the drawers and the editor. */
+  z-index: 60;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 26px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  /* The bar itself must not swallow clicks meant for the imagery
+     passing under it; only its controls do. */
+  pointer-events: none;
+}
+
+.site-header a,
+.site-header button {
+  pointer-events: auto;
+}
+
+.site-header-left {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+
+.site-header-left a {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-color);
+  text-decoration: none;
+  opacity: 0.7;
+  transition: opacity 0.2s ease;
+}
+
+.site-header-left a:hover {
+  opacity: 1;
+}
+
+.site-wordmark {
+  justify-self: center;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-color);
+  text-decoration: none;
+  /* Optically centred: the tracking adds space after the last
+     letter that is not there before the first. */
+  padding-left: 0.24em;
+  white-space: nowrap;
+}
+
+.site-header-right {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.header-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--text-color);
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.2s ease;
+}
+
+.header-icon:hover {
+  opacity: 1;
+}
+
+.header-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.header-bag-count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--surface-inverse);
+  color: var(--on-inverse);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+}
+
+.header-theme {
+  font-size: 9px;
+  padding: 6px 12px;
+}
+
+/* Clear the fixed header on every page that has one. */
+.site-header ~ main,
+main:has(~ .site-header) {
+  padding-top: 0;
+}
+
+@media (max-width: 760px) {
+  /* The bottom navigation already covers getting around on a
+     phone, so the top bar keeps only the wordmark and the bag. */
+  .site-header {
+    grid-template-columns: 1fr auto 1fr;
+    padding: 14px 16px;
+  }
+
+  .site-header-left,
+  .header-theme {
+    display: none;
+  }
+
+  .site-wordmark {
+    font-size: 16px;
   }
 }

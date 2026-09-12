@@ -100,7 +100,7 @@ export default function App() {
         <div className="utility-banner">{settings.bannerText}</div>
       )}
 
-      <Header floating={isHome} />
+      <Header floating={isHome} onOpenSearch={() => setSearchOpen(true)} />
 
       <div className={isHome ? undefined : "page"}>
         <AnimatePresence mode="wait">

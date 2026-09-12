@@ -13,6 +13,68 @@ export interface Colourway {
   ink: string;
 }
 
+/* ============================================================
+   THE PRODUCT DETAIL PAGE, AS A MODEL
+   One shape, read by the storefront and written by the admin
+   panel. Neither owns it: both render from the same object, which
+   is what keeps the owner's preview honest — the preview is the
+   real page, given the draft.
+   ============================================================ */
+
+/** What the shop charges in. The symbol lives with the code. */
+export type CurrencyCode = "GHS" | "USD" | "EUR" | "GBP";
+
+/** One line of the technical specification list. Ordered by the owner. */
+export interface ProductSpec {
+  label: string;
+  value: string;
+}
+
+/** A photograph in the product's sequence. */
+export interface ProductImage {
+  id: string;
+  url: string;
+  /** Meaningful description. Empty means decorative, which for a
+      garment photograph is almost always the wrong answer. */
+  alt: string;
+  /** Where the subject sits in the frame, 0..1 from the top left. */
+  focalX: number;
+  focalY: number;
+  /** Per-image nudge, 0.5–2, for a shot framed too tight or too loose. */
+  scale: number;
+}
+
+/**
+ * One size of one product.
+ *
+ * `visible` is whether it is offered at all; `inStock` is whether it can be
+ * bought today. Keeping them apart means a size can be retired without
+ * pretending it sold out, and a sold-out size still shows — struck through —
+ * so a customer can see it exists and will return.
+ */
+export interface ProductVariant {
+  size: string;
+  visible: boolean;
+  inStock: boolean;
+}
+
+/** The size chart behind the Size Guide control. */
+export interface SizeGuide {
+  notes: string;
+  /** Measurement names, e.g. ["Chest", "Length", "Shoulder", "Sleeve"]. */
+  columns: string[];
+  rows: { size: string; values: string[] }[];
+}
+
+/** The copy behind the Care Instructions control. */
+export interface CareInstructions {
+  composition: string;
+  washing: string;
+  drying: string;
+  ironing: string;
+  other: string;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -43,6 +105,25 @@ export interface Product {
   tags: string[];
   stock: number;
   isNew?: boolean;
+
+  /* ---- the product detail page ----
+     Optional throughout, because a product added before any of this
+     existed must still render. Every reader falls back rather than
+     assuming these are filled in. */
+  currency?: CurrencyCode;
+  /** e.g. "Model is 6'0\" wearing Size M" is built from these two. */
+  modelHeight?: string;
+  sampleSize?: string;
+  /** Where "< Back" goes. Defaults to the shop when unset. */
+  backLink?: string;
+  specs?: ProductSpec[];
+  images?: ProductImage[];
+  variants?: ProductVariant[];
+  sizeGuide?: SizeGuide;
+  care?: CareInstructions;
+  /** Product ids, in the order the owner wants them shown. Empty means
+      fall back to picking by category, which is what happened before. */
+  recommendations?: string[];
 }
 
 export interface CartLine {
