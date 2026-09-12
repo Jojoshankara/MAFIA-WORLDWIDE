@@ -80,10 +80,20 @@
   --hover-wash: rgba(0, 0, 0, 0.05);
   --focus-ring: rgba(0, 0, 0, 0.85);
 
-  /* ---- shared geometry, so corners and gaps match everywhere ---- */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
+  /* ---- shared geometry ----
+     The house style is square. Every rectangle on this site had
+     sharp corners before the elevation pass, and only genuinely
+     round things — swatch dots, the wishlist heart, carousel
+     arrows, size keys — were round. Softening the rectangles to
+     8 and 12px introduced a third geometry that belonged to
+     neither, and a rounded corner under a shadow is most of what
+     makes something read as a bubble.
+
+     They stay named, and stay at zero, so softening the whole
+     site later is one edit rather than a hunt. */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
   --radius-pill: 999px;
   --lift-transition: box-shadow 0.28s var(--ease-out),
     transform 0.28s var(--ease-out), background 0.2s ease,
@@ -5461,34 +5471,54 @@ html[data-theme="dark"] .save-indicator.is-error {
    wherever it appears. */
 .btn-primary,
 .btn-ghost,
-.size-pill,
-.swatch-btn,
 .payment-method-btn,
-.qty-btn,
-.cart-qty-btn,
-.share-btn,
-.wish-btn,
 .newsletter button,
 .quick-add,
 .preorder-btn,
 .drawer-action-btn,
-.theme-toggle-btn,
-.nav-menu-btn,
 .panel-ghost-btn {
   border-radius: var(--radius-sm);
   box-shadow: var(--elev-1);
   transition: var(--lift-transition);
 }
 
-/* These are round by design and keep their shape. */
+/* ---------- small controls stay flat ----------
+   Elevation is for surfaces that hold something — a card, a
+   panel, a field. A size key, a colour swatch, a plus and a
+   minus are none of those: they are already a shape with an
+   edge, and a shadow under a 32px circle reads as a bubble
+   rather than as height. Selection is shown by filling them,
+   which is louder than any shadow and costs nothing.
+
+   The rule the sheet follows: shadows separate surfaces from
+   the page, not controls from their own row. */
 .size-pill,
 .swatch-btn,
 .wish-btn,
 .share-btn,
+.qty-btn,
+.cart-qty-btn,
 .theme-toggle-btn,
-.nav-menu-btn {
-  border-radius: var(--radius-pill);
+.nav-menu-btn,
+.pdp-save {
+  box-shadow: none;
+  transition: background 0.2s ease, border-color 0.2s ease,
+    color 0.2s ease, opacity 0.2s ease;
 }
+
+.size-pill:hover,
+.swatch-btn:hover,
+.wish-btn:hover,
+.share-btn:hover,
+.qty-btn:hover,
+.cart-qty-btn:hover,
+.theme-toggle-btn:hover,
+.nav-menu-btn:hover {
+  box-shadow: none;
+  transform: none;
+}
+
+
 
 /* ---------- filters and tabs stay flat ----------
    A category key is a word you read, not an object you pick up.
@@ -5519,22 +5549,17 @@ html[data-theme="dark"] .save-indicator.is-error {
 
 .btn-primary:hover:not(:disabled),
 .btn-ghost:hover:not(:disabled),
-.size-pill:hover,
 .payment-method-btn:hover,
-.share-btn:hover,
-.wish-btn:hover,
 .newsletter button:hover,
 .quick-add:hover,
 .preorder-btn:hover,
-.drawer-action-btn:hover,
-.theme-toggle-btn:hover {
+.drawer-action-btn:hover {
   box-shadow: var(--elev-2);
   transform: translateY(-1px);
 }
 
 .btn-primary:active:not(:disabled),
 .btn-ghost:active:not(:disabled),
-.size-pill:active,
 .payment-method-btn:active {
   box-shadow: var(--elev-1);
   transform: translateY(0);
@@ -5599,9 +5624,14 @@ html[data-theme="dark"] .search-bar {
 .search-overlay,
 .editor-panel,
 .toast,
-.nav,
-.runway-arrow {
+.nav {
   box-shadow: var(--elev-3);
+}
+
+/* Over photography rather than over the page, so it needs an edge
+   — but it is a control, not a surface, and takes the lightest one. */
+.runway-arrow {
+  box-shadow: var(--elev-1);
 }
 
 /* The bar only casts a shadow once there is page under it to
@@ -5643,8 +5673,6 @@ html[data-theme="dark"] .search-bar {
 @media (prefers-reduced-motion: reduce) {
   .btn-primary,
   .btn-ghost,
-  .size-pill,
-  .swatch-btn,
   .payment-method-btn,
   .cart-item {
     transition: box-shadow 0.28s var(--ease-out), background 0.2s ease;
@@ -5652,10 +5680,7 @@ html[data-theme="dark"] .search-bar {
 
   .btn-primary:hover:not(:disabled),
   .btn-ghost:hover:not(:disabled),
-  .size-pill:hover,
-  .payment-method-btn:hover,
-  .share-btn:hover,
-  .wish-btn:hover {
+  .payment-method-btn:hover {
     transform: none;
   }
 }
