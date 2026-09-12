@@ -777,6 +777,12 @@ button {
   margin-bottom: 28px;
 }
 
+/* Keys are words, not buttons, so they sit at reading distance from
+   one another rather than at the spacing a row of pills needs. */
+.toolbar:has(.filter-key) {
+  gap: 22px;
+}
+
 .chip {
   background: transparent;
   border: 1px solid var(--pill-border);
@@ -5041,30 +5047,42 @@ button.colour-dot.active {
   padding: 40px 0 44px;
 }
 
-.showcase-tab {
+/* A category key. Defined once and shared by the shop and the
+   journal, because they do the same job and a customer should not
+   have to learn two vocabularies for "pick a section".
+
+   Deliberately not a control: no pill, no fill, no box. Selection
+   is full strength plus a hairline; everything else is quiet. */
+.showcase-tab,
+.filter-key {
+  background: transparent;
+  border: none;
+  padding: 0 0 4px;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.6px;
   text-transform: uppercase;
   color: var(--text-color);
-  /* The unselected state is the quiet one; selection is simply full strength
-     plus a hairline. No pill, no fill, no box. */
+  cursor: pointer;
   opacity: 0.4;
-  padding-bottom: 4px;
   border-bottom: 1px solid transparent;
   transition: opacity 0.25s ease, border-color 0.25s ease;
 }
 
-.showcase-tab:hover {
+.showcase-tab:hover,
+.filter-key:hover {
   opacity: 0.75;
 }
 
-.showcase-tab.active {
+.showcase-tab.active,
+.filter-key.active {
   opacity: 1;
   border-bottom-color: var(--text-color);
 }
 
-.showcase-tab:focus-visible {
+.showcase-tab:focus-visible,
+.filter-key:focus-visible {
   outline: 2px solid var(--text-color);
   outline-offset: 4px;
   opacity: 1;
@@ -5483,6 +5501,7 @@ html[data-theme="dark"] .save-indicator.is-error {
    This is the boundary the elevation system draws: things you can
    pick up float, things you read do not. */
 .showcase-tab,
+.filter-key,
 .auth-tab,
 .colour-tab,
 .chip {
@@ -5490,6 +5509,7 @@ html[data-theme="dark"] .save-indicator.is-error {
 }
 
 .showcase-tab:hover,
+.filter-key:hover,
 .auth-tab:hover,
 .colour-tab:hover,
 .chip:hover {

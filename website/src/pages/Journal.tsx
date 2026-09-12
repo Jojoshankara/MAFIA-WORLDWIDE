@@ -41,7 +41,7 @@ export default function Journal() {
         {POST_CATEGORIES.map((c) => (
           <button
             key={c.slug}
-            className={`chip${category === c.slug ? " active" : ""}`}
+            className={`filter-key${category === c.slug ? " active" : ""}`}
             onClick={() => setCategory(c.slug)}
           >
             {c.label}
