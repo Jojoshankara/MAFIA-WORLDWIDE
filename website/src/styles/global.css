@@ -3767,12 +3767,13 @@ button.colour-dot.active {
 
 .pdp-frame {
   margin: 0;
-  /* Sized against the window, not against the reel. A shot fills most
-     of the screen so it reads as the centrepiece, and the next one is
-     already showing at the bottom edge — which is what tells the
-     reader there is more to scroll to. The cap stops it turning into
-     a very tall column on a large monitor. */
-  min-height: min(78vh, 760px);
+  /* One garment on the screen at a time.
+
+     At 78vh the next shot was always half in view, so two products
+     shared the page and neither was the subject. A full screen each
+     is what makes it read as a look rather than a contact sheet —
+     you scroll, and the next piece arrives on its own. */
+  min-height: 100vh;
   flex: 0 0 auto;
   background: transparent;
   display: flex;

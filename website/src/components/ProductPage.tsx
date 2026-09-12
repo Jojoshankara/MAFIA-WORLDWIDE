@@ -90,22 +90,37 @@ export default function ProductPage({ product, preview }: ProductPageProps) {
 
   const activeColour = product.colours.find((c) => c.name === colour);
 
-  /* The owner's sequence when there is one; otherwise the colourway
-     photographs, which is where images lived before. */
+  /* What the chosen colour looks like, in this order:
+
+       1. the photographs of that colourway, when it has its own
+       2. the owner's curated sequence for the product
+       3. nothing, and the drawn swatch stands in
+
+     The colourway has to come first or the swatches do nothing. The
+     product-level sequence was seeded from every colourway at once, so
+     preferring it meant a customer picking Black was shown the brown
+     cap first and then the black one — the selection had no effect on
+     what they were looking at. */
   const reel = useMemo(() => {
-    if (product.images?.length) return product.images;
-    const chosen = activeColour?.images ?? [];
-    const others = product.colours
-      .filter((c) => c.name !== colour)
-      .flatMap((c) => c.images ?? []);
-    return [...chosen, ...others].map((url, i) => ({
-      id: `${url}-${i}`,
-      url,
-      alt: `${product.name} — view ${i + 1}`,
-      focalX: 0.5,
-      focalY: 0.5,
-      scale: 1,
-    }));
+    const own = activeColour?.images ?? [];
+    if (own.length) {
+      return own.map((url, i) => ({
+        id: `${colour}-${url}-${i}`,
+        url,
+        alt: `${product.name} in ${colour} — view ${i + 1}`,
+        focalX: 0.5,
+        focalY: 0.5,
+        scale: 1,
+      }));
+    }
+
+    /* No photographs of this colour. The owner's sequence is the next
+       best thing — but only when no colourway has its own, otherwise it
+       would show the other colours instead of the one selected. */
+    const anyColourHasPhotos = product.colours.some((c) => c.images?.length);
+    if (!anyColourHasPhotos && product.images?.length) return product.images;
+
+    return [];
   }, [product, activeColour, colour]);
 
   /* The owner's picks, in their order. Falling back to category keeps
