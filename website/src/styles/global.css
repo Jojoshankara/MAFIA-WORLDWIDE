@@ -5443,7 +5443,6 @@ html[data-theme="dark"] .save-indicator.is-error {
    wherever it appears. */
 .btn-primary,
 .btn-ghost,
-.chip,
 .size-pill,
 .swatch-btn,
 .payment-method-btn,
@@ -5457,8 +5456,6 @@ html[data-theme="dark"] .save-indicator.is-error {
 .drawer-action-btn,
 .theme-toggle-btn,
 .nav-menu-btn,
-.auth-tab,
-.showcase-tab,
 .panel-ghost-btn {
   border-radius: var(--radius-sm);
   box-shadow: var(--elev-1);
@@ -5466,30 +5463,42 @@ html[data-theme="dark"] .save-indicator.is-error {
 }
 
 /* These are round by design and keep their shape. */
-.chip,
 .size-pill,
 .swatch-btn,
 .wish-btn,
 .share-btn,
 .theme-toggle-btn,
-.nav-menu-btn,
-.auth-tab,
-.showcase-tab {
+.nav-menu-btn {
   border-radius: var(--radius-pill);
 }
 
-/* A tab that is not the current one is a choice, not an object:
-   it sits flat until the cursor is on it. Otherwise a row of
-   tabs reads as five things floating at once. */
-.auth-tab:not(.active),
-.showcase-tab:not(.active),
-.colour-tab:not(.active) {
+/* ---------- filters and tabs stay flat ----------
+   A category key is a word you read, not an object you pick up.
+   Giving "All" and "New drops" a shadow turns a line of navigation
+   into a row of bubbles, and the eye starts counting boxes instead
+   of reading the words. They are marked by weight and a rule
+   underneath, which is what the showcase was written to do before
+   the floating layer overrode it.
+
+   This is the boundary the elevation system draws: things you can
+   pick up float, things you read do not. */
+.showcase-tab,
+.auth-tab,
+.colour-tab,
+.chip {
   box-shadow: none;
+}
+
+.showcase-tab:hover,
+.auth-tab:hover,
+.colour-tab:hover,
+.chip:hover {
+  box-shadow: none;
+  transform: none;
 }
 
 .btn-primary:hover:not(:disabled),
 .btn-ghost:hover:not(:disabled),
-.chip:hover,
 .size-pill:hover,
 .payment-method-btn:hover,
 .share-btn:hover,
@@ -5498,16 +5507,13 @@ html[data-theme="dark"] .save-indicator.is-error {
 .quick-add:hover,
 .preorder-btn:hover,
 .drawer-action-btn:hover,
-.theme-toggle-btn:hover,
-.auth-tab:hover,
-.showcase-tab:hover {
+.theme-toggle-btn:hover {
   box-shadow: var(--elev-2);
   transform: translateY(-1px);
 }
 
 .btn-primary:active:not(:disabled),
 .btn-ghost:active:not(:disabled),
-.chip:active,
 .size-pill:active,
 .payment-method-btn:active {
   box-shadow: var(--elev-1);
@@ -5617,7 +5623,6 @@ html[data-theme="dark"] .search-bar {
 @media (prefers-reduced-motion: reduce) {
   .btn-primary,
   .btn-ghost,
-  .chip,
   .size-pill,
   .swatch-btn,
   .payment-method-btn,
@@ -5627,7 +5632,6 @@ html[data-theme="dark"] .search-bar {
 
   .btn-primary:hover:not(:disabled),
   .btn-ghost:hover:not(:disabled),
-  .chip:hover,
   .size-pill:hover,
   .payment-method-btn:hover,
   .share-btn:hover,
