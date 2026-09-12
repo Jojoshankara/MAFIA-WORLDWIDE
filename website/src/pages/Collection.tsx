@@ -45,7 +45,7 @@ export default function Collection() {
   const [shown, setShown] = useState(PAGE_SIZE);
 
   useEffect(() => {
-    document.title = `${label} — MAFIA WORLDWIDE`;
+    document.title = `${label} — MΛFIΛ`;
     window.scrollTo(0, 0);
   }, [label]);
 

@@ -68,16 +68,17 @@ export default function Header({
 
   return (
     <header className="site-header">
-      <nav className="site-header-left" aria-label="Sections">
-        <Link to="/">Home</Link>
-        <Link to="/shop/all">Catalog</Link>
-        <Link to="/stockists">Contact</Link>
-      </nav>
+      {/* Nothing on the left. Home, Catalog and Contact were a second
+          copy of the bottom navigation, which already reaches all
+          three — and a bar carrying the identity does not need to
+          carry the map as well. The empty cell keeps the wordmark
+          optically centred in the grid. */}
+      <span aria-hidden="true" />
 
       {/* Pinned, and the only thing in the centre — the imagery
           passes beneath it as the page scrolls. */}
-      <Link to="/" className="site-wordmark" aria-label="MΛFIΛ — home">
-        MΛFIΛ
+      <Link to="/" className="site-wordmark" aria-label="MAFIA — home">
+        MAFIA
       </Link>
 
       <div className="site-header-right">

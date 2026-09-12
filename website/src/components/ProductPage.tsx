@@ -181,25 +181,13 @@ export default function ProductPage({ product, preview }: ProductPageProps) {
               <p className="pdp-editorial">{product.details || product.desc}</p>
             )}
 
-            {product.specs?.length ? (
-              <dl className="pdp-specs">
-                {product.specs.map((spec, i) => (
-                  <div className="pdp-spec" key={`${spec.label}-${i}`}>
-                    <dt>{spec.label}</dt>
-                    <dd>{spec.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : product.highlights.length ? (
-              <dl className="pdp-specs">
-                {product.highlights.map((h) => (
-                  <div className="pdp-spec" key={h}>
-                    <dt>{h}</dt>
-                    <dd />
-                  </div>
-                ))}
-              </dl>
-            ) : null}
+            {/* The stacked specification list used to sit here — one
+                line per material, run down the column. It read as a
+                spec sheet rather than as editorial copy, so it is gone.
+                What a garment is made of belongs in the description
+                and in the care drawer, both of which the owner edits;
+                nothing has been deleted from the product, only from
+                this column. */}
 
             <div className="pdp-meta-foot">
               <span>{product.category}</span>

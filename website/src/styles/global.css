@@ -3746,31 +3746,34 @@ button.colour-dot.active {
 .pdp-reel {
   display: flex;
   flex-direction: column;
-  /* One continuous surface — no gap, padding or per-frame background — and
-     its own scroller, so a gesture over the images moves the images while a
-     gesture anywhere else moves the page. */
+  /* One continuous surface — no gap, padding or per-frame background.
+
+     It used to be its own scroller, with `height: 100%` and each frame
+     at `flex: 0 0 100%`. That height resolved against the grid row,
+     which is sized by its content rather than by the window, so the
+     box grew to fit the first shot and every frame became as tall as
+     the whole reel — around 1400px. Only the first one fitted. The
+     rest sat below an inner fold nobody could see, and because the
+     entrance animation waits for a frame to enter the *window*, they
+     never faded in either: the middle of the page was a tall empty
+     column where the other photographs should have been.
+
+     Plain page flow now. The page scroll moves the images, which is
+     what the reader is already trying to do. */
   gap: 0;
   padding: 0;
   background: transparent;
-  height: 100%;
-  overflow-y: auto;
-  /* Chaining left on deliberately: reaching the last shot hands the scroll
-     back to the page, so the pointer never gets trapped over the images. */
-  overscroll-behavior-y: auto;
-  scroll-snap-type: y proximity;
-  scrollbar-width: none;
-}
-
-.pdp-reel::-webkit-scrollbar {
-  display: none;
 }
 
 .pdp-frame {
   margin: 0;
-  /* One shot fills the reel, so the next arrives as you keep scrolling. */
-  min-height: 100%;
-  flex: 0 0 100%;
-  scroll-snap-align: center;
+  /* Sized against the window, not against the reel. A shot fills most
+     of the screen so it reads as the centrepiece, and the next one is
+     already showing at the bottom edge — which is what tells the
+     reader there is more to scroll to. The cap stops it turning into
+     a very tall column on a large monitor. */
+  min-height: min(78vh, 760px);
+  flex: 0 0 auto;
   background: transparent;
   display: flex;
   align-items: center;
@@ -6366,6 +6369,32 @@ html[data-theme="dark"] .search-bar {
   pointer-events: none;
 }
 
+/* ---- why there is a scrim on a bar that is meant to be transparent ----
+   The garments scroll underneath a fixed bar, so the mark has no one
+   colour that works. Measured on the mask tee: black on the black
+   colourway is 1.06:1, and over the white colourway's shadow — a mid
+   grey — inverting the mark gives 1.39:1. Both are invisible, and no
+   choice of ink fixes both.
+
+   So the bar lays down a wash of the page's own colour that fades to
+   nothing. On a plain page it is white on white, or black on black:
+   literally invisible, and the bar is still transparent in the sense
+   that matters. Where a photograph runs under it, the top of that
+   photograph softens and the mark stays readable. */
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 132%;
+  background: linear-gradient(
+    to bottom,
+    var(--page) 0%,
+    color-mix(in srgb, var(--page) 82%, transparent) 42%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
 .site-header a,
 .site-header button {
   pointer-events: auto;
@@ -6396,13 +6425,20 @@ html[data-theme="dark"] .search-bar {
   justify-self: center;
   font-size: 19px;
   font-weight: 900;
-  letter-spacing: 0.24em;
+  /* Tight enough to read as one word. At 0.24em the letters stood so
+     far apart that the mark read as five separate characters rather
+     than as a wordmark; this keeps the geometric, set-out feel of a
+     fashion masthead without breaking the word up. */
+  letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: var(--text-color);
   text-decoration: none;
+  color: var(--text-color);
+  /* Sits above the scrim the bar lays down. */
+  position: relative;
+  z-index: 1;
   /* Optically centred: the tracking adds space after the last
      letter that is not there before the first. */
-  padding-left: 0.24em;
+  padding-left: 0.11em;
   white-space: nowrap;
 }
 

@@ -23,7 +23,7 @@ export default function Home() {
     : undefined;
 
   useEffect(() => {
-    document.title = "MAFIA WORLDWIDE";
+    document.title = "MΛFIΛ";
   }, []);
 
   return (
