@@ -6584,3 +6584,56 @@ main:has(~ .site-header) {
     bottom: 14px;
   }
 }
+
+/* ---------- password field ----------
+   The reveal control sits inside the field rather than beside it,
+   so the row keeps the same height and alignment as every other
+   input on the form. The text is padded clear of it so a long
+   password never runs underneath the eye. */
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field input {
+  /* Room for the control, plus the gap it sits in. */
+  padding-right: 46px;
+}
+
+.password-reveal {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-color);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.password-reveal:hover,
+.password-reveal[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.password-reveal svg {
+  width: 17px;
+  height: 17px;
+  /* The icons carry no stroke of their own — every call site
+     supplies one, or they draw nothing at all. */
+  stroke: currentColor;
+  fill: none;
+}
+
+.password-reveal:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 2px;
+  opacity: 1;
+}

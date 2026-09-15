@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PasswordField from "../components/PasswordField";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useStore } from "../store/useStore";
@@ -74,19 +75,16 @@ export default function AdminLogin() {
           />
         </div>
 
-        <div className="form-group">
-          <label htmlFor="owner-passcode">Passcode</label>
-          <input
-            id="owner-passcode"
-            type="password"
-            value={passcode}
-            onChange={(e) => {
-              setPasscode(e.target.value);
-              setError(null);
-            }}
-            autoComplete="current-password"
-          />
-        </div>
+        <PasswordField
+          id="owner-passcode"
+          label="Passcode"
+          value={passcode}
+          onChange={(v) => {
+            setPasscode(v);
+            setError(null);
+          }}
+          autoComplete="current-password"
+        />
 
         {error && <div className="field-error">{error}</div>}
 

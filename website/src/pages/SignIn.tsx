@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useStore } from "../store/useStore";
 import { useToast } from "../components/Toast";
+import PasswordField from "../components/PasswordField";
 
 type Mode = "signin" | "signup";
 
@@ -124,33 +125,23 @@ export default function SignIn() {
           />
         </div>
 
-        <div className="form-group">
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={
-              mode === "signin" ? "current-password" : "new-password"
-            }
-          />
-          {mode === "signup" && (
-            <div className="field-help">At least 8 characters.</div>
-          )}
-        </div>
+        <PasswordField
+          id="password"
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          autoComplete={mode === "signin" ? "current-password" : "new-password"}
+          help={mode === "signup" ? "At least 8 characters." : undefined}
+        />
 
         {mode === "signup" && (
-          <div className="form-group">
-            <label htmlFor="confirm">Confirm password</label>
-            <input
-              id="confirm"
-              type="password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-            />
-          </div>
+          <PasswordField
+            id="confirm"
+            label="Confirm password"
+            value={confirm}
+            onChange={setConfirm}
+            autoComplete="new-password"
+          />
         )}
 
         {error && <div className="field-error">{error}</div>}
