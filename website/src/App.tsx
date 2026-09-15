@@ -23,6 +23,7 @@ import Confirmation from "./pages/Confirmation";
 import Wishlist from "./pages/Wishlist";
 import Account from "./pages/Account";
 import SignIn from "./pages/SignIn";
+import ResetPassword from "./pages/ResetPassword";
 import AdminLogin from "./pages/AdminLogin";
 import Admin from "./pages/Admin";
 import Journal from "./pages/Journal";
@@ -134,6 +135,7 @@ export default function App() {
               <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/account" element={<Account />} />
               <Route path="/signin" element={<SignIn />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/admin/login" element={<AdminLogin />} />
               <Route path="/admin" element={<Admin />} />
               {INFO_ROUTES.map((r) => (

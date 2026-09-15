@@ -120,13 +120,58 @@ export async function signOut(): Promise<void> {
   await requireSupabase().auth.signOut();
 }
 
-/** Sends the reset email. Previously there was no way back in at all. */
+/**
+ * Sends the reset email.
+ *
+ * The link lands on /reset-password, which is the page that can actually
+ * set one. It used to point at /account, which meant the customer arrived
+ * signed in with no way to change the password they had forgotten — the
+ * email worked and the journey still ended nowhere.
+ */
 export async function requestPasswordReset(email: string): Promise<string | null> {
   const { error } = await requireSupabase().auth.resetPasswordForEmail(
     email.trim().toLowerCase(),
-    { redirectTo: `${window.location.origin}/account` }
+    { redirectTo: `${window.location.origin}/reset-password` }
   );
+  /* Deliberately not reporting "no account with that email" to the caller:
+     a reset form that says which addresses are registered is a way of
+     enumerating customers. The page says the same thing either way. */
   return error ? error.message : null;
+}
+
+/**
+ * Sets the new password, using the recovery session the email link created.
+ *
+ * Supabase exchanges the token in the URL for a session before this runs —
+ * `detectSessionInUrl` on the client does it — so the user is momentarily
+ * signed in purely by virtue of having opened their email. That is the whole
+ * authority behind this call, which is why it is the only thing the recovery
+ * page lets them do.
+ */
+export async function completePasswordReset(
+  password: string
+): Promise<string | null> {
+  if (password.length < 8) return "Password must be at least 8 characters";
+
+  const db = requireSupabase();
+  const { data } = await db.auth.getSession();
+  if (!data.session) {
+    return "That reset link has expired. Request a new one and try again.";
+  }
+
+  const { error } = await db.auth.updateUser({ password });
+  if (error) {
+    if (/should be different|same as the old/i.test(error.message))
+      return "Choose a password you have not used before.";
+    return error.message;
+  }
+  return null;
+}
+
+/** True once the page has a session that came from a recovery link. */
+export async function hasRecoverySession(): Promise<boolean> {
+  const { data } = await requireSupabase().auth.getSession();
+  return Boolean(data.session);
 }
 
 /** Fires whenever Supabase signs someone in or out, including in another tab. */

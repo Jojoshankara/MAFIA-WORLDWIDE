@@ -4,11 +4,23 @@ import { motion } from "framer-motion";
 import { useStore } from "../store/useStore";
 import { useToast } from "../components/Toast";
 import PasswordField from "../components/PasswordField";
+import { requestPasswordReset } from "../lib/authApi";
 
-type Mode = "signin" | "signup";
+type Mode = "signin" | "signup" | "reset";
 
 export default function SignIn() {
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<Mode>(
+    /* The expired-link page sends people back here with ?reset=1, so they
+       land on the request form rather than on a sign-in they cannot do. */
+    () =>
+      new URLSearchParams(window.location.search).get("reset")
+        ? "reset"
+        : "signin"
+  );
+  /* Shown after a reset email goes out. Deliberately the same message
+     whether or not that address has an account — saying "no account with
+     that email" hands a stranger a way to test which ones exist. */
+  const [resetSent, setResetSent] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +48,7 @@ export default function SignIn() {
     setError(null);
     setPassword("");
     setConfirm("");
+    setResetSent(false);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -43,6 +56,18 @@ export default function SignIn() {
     setError(null);
     setBusy(true);
     try {
+      if (mode === "reset") {
+        const problem = await requestPasswordReset(email);
+        /* A failure here is a real one — a bad address, or the mail
+           service refusing — so it is worth showing. "That address has
+           no account" is not among the things it reports. */
+        if (problem) {
+          setError(problem);
+          return;
+        }
+        setResetSent(true);
+        return;
+      }
       if (mode === "signup" && password !== confirm) {
         setError("Passwords do not match");
         return;
@@ -67,16 +92,25 @@ export default function SignIn() {
       <div className="page-head">
         <div>
           <h1 className="page-title">
-            {mode === "signin" ? "Sign In" : "Create Account"}
+            {mode === "signin"
+              ? "Sign In"
+              : mode === "signup"
+              ? "Create Account"
+              : "Reset Password"}
           </h1>
           <div className="page-subtitle">
             {mode === "signin"
               ? "Welcome back to the family."
-              : "Save your details, track orders, keep a wishlist."}
+              : mode === "signup"
+              ? "Save your details, track orders, keep a wishlist."
+              : "We will email you a link to set a new one."}
           </div>
         </div>
       </div>
 
+      {/* Resetting is a side path, not a third tab. Showing the pair with
+          neither one active would say the person is somewhere they are not. */}
+      {mode !== "reset" && (
       <div className="auth-tabs">
         <button
           className={`auth-tab${mode === "signin" ? " active" : ""}`}
@@ -93,6 +127,7 @@ export default function SignIn() {
           Create account
         </button>
       </div>
+      )}
 
       <motion.form
         key={mode}
@@ -125,6 +160,7 @@ export default function SignIn() {
           />
         </div>
 
+        {mode !== "reset" && (
         <PasswordField
           id="password"
           label="Password"
@@ -133,6 +169,7 @@ export default function SignIn() {
           autoComplete={mode === "signin" ? "current-password" : "new-password"}
           help={mode === "signup" ? "At least 8 characters." : undefined}
         />
+        )}
 
         {mode === "signup" && (
           <PasswordField
@@ -144,18 +181,50 @@ export default function SignIn() {
           />
         )}
 
+        {/* Forgotten passwords were a dead end: the email was written
+            but nothing offered it. */}
+        {mode === "signin" && (
+          <div className="auth-foot" style={{ marginTop: 4 }}>
+            <button type="button" onClick={() => switchMode("reset")}>
+              Forgot your password?
+            </button>
+          </div>
+        )}
+
         {error && <div className="field-error">{error}</div>}
 
-        <button className="btn-primary" type="submit" disabled={busy}>
+        {resetSent && (
+          <div className="notice-box" role="status">
+            If an account exists for that address, a link is on its way. It
+            works once and expires shortly, so open it soon.
+          </div>
+        )}
+
+        <button
+          className="btn-primary"
+          type="submit"
+          disabled={busy || (mode === "reset" && resetSent)}
+        >
           {busy
             ? "Working…"
             : mode === "signin"
             ? "Sign in"
-            : "Create account"}
+            : mode === "signup"
+            ? "Create account"
+            : resetSent
+            ? "Link sent"
+            : "Email me a link"}
         </button>
 
         <div className="auth-foot">
-          {mode === "signin" ? (
+          {mode === "reset" ? (
+            <>
+              Remembered it?{" "}
+              <button type="button" onClick={() => switchMode("signin")}>
+                Sign in
+              </button>
+            </>
+          ) : mode === "signin" ? (
             <>
               No account?{" "}
               <button type="button" onClick={() => switchMode("signup")}>
