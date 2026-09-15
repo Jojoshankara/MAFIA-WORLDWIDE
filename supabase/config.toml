@@ -232,15 +232,24 @@ otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
-# Use a production-ready SMTP server
+# ---- sending domain ----------------------------------------
+# Supabase's built-in mail is capped at a handful of messages an
+# hour and is sent from a shared address, which is why password
+# resets arrive slowly or land in spam. Pointing it at a real
+# provider, sending as the shop's own domain, fixes both.
+#
+# Uncomment once the provider account exists and the DNS in
+# scripts/check-email-dns.sh passes. The key is read from the
+# environment, never written here — this file is committed.
+#
 # [auth.email.smtp]
 # enabled = true
-# host = "smtp.sendgrid.net"
+# host = "smtp.resend.com"
 # port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# user = "resend"
+# pass = "env(RESEND_API_KEY)"
+# admin_email = "noreply@mafiawrldwideclothing.com"
+# sender_name = "MAFIA WORLDWIDE"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
